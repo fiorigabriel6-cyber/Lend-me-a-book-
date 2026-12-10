@@ -158,8 +158,14 @@ async function loadAll() {
 function renderAll() {
   $('#profile-name').textContent = state.user.name;
   $('#profile-email').textContent = state.user.email;
-  $('#notification-count').textContent = state.notifications.filter(item => !item.read_at).length;
+  $('#profile-button-initial').textContent = state.user.name?.charAt(0)?.toUpperCase() || 'L';
+  const unreadNotifications = state.notifications.filter(item => !item.read_at).length;
+  $('#notification-count').textContent = unreadNotifications;
+  const activeLoans = state.loans.filter(loan => ['pending', 'active'].includes(loan.status)).length;
+  $('#loan-status-dot').classList.toggle('hidden', activeLoans === 0);
+  $('#loan-status-dot').title = activeLoans ? `${activeLoans} préstamo(s) activo(s)` : '';
   renderBooks();
+  renderBorrowedSummary();
   renderContacts();
   renderLoans();
   renderHistory();
@@ -175,7 +181,7 @@ function openProfile() {
         <div><dt>Nombre</dt><dd>${escapeHtml(state.user.name)}</dd></div>
         <div><dt>Email</dt><dd>${escapeHtml(state.user.email)}</dd></div>
         <div><dt>Teléfono</dt><dd>${escapeHtml(state.user.phone || 'No informado')}</dd></div>
-        <div><dt>Versión</dt><dd>1.0.1</dd></div>
+        <div><dt>Versión</dt><dd>1.0.2</dd></div>
       </dl>
       <button id="profile-logout-button" class="secondary">Cerrar sesión</button>
     </div>
@@ -184,6 +190,25 @@ function openProfile() {
     closeModal();
     logout();
   });
+}
+
+function renderBorrowedSummary() {
+  const borrowedBooks = state.books.filter(book => book.status === 'borrowed');
+  const summary = $('#borrowed-summary');
+  summary.classList.toggle('hidden', borrowedBooks.length === 0);
+  $('#borrowed-summary-list').innerHTML = borrowedBooks.slice(0, 3).map(book => {
+    const contact = state.contacts.find(item => item.id === book.current_contact_id);
+    return `
+      <article class="borrowed-summary-item" data-book-detail="${book.id}" tabindex="0" role="button">
+        <div class="borrowed-summary-cover" style="background:${escapeHtml(book.cover_color || '#C85A32')}">${escapeHtml(book.title.slice(0, 2).toUpperCase())}</div>
+        <div>
+          <strong>${escapeHtml(book.title)}</strong>
+          <span>Prestado por ${escapeHtml(contact?.name || 'un lector')}</span>
+        </div>
+        <span class="borrowed-summary-date">${book.due_date ? `Devolver<br>${formatDate(book.due_date)}` : 'Sin fecha'}</span>
+      </article>
+    `;
+  }).join('');
 }
 
 function renderBooks() {
@@ -836,6 +861,11 @@ function switchView(view) {
 document.addEventListener('click', event => {
   const target = event.target.closest('[data-view]');
   if (target) switchView(target.dataset.view);
+  if (event.target.closest('[data-borrowed-only]')) {
+    state.filter = 'borrowed';
+    $$('[data-book-filter]').forEach(button => button.classList.toggle('active', button.dataset.bookFilter === 'borrowed'));
+    renderBooks();
+  }
 
   const action = event.target.closest('[data-action]')?.dataset.action;
   if (action === 'open-book-modal') openBookModal();

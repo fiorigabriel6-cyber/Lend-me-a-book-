@@ -2,7 +2,7 @@
 
 Última actualización: 2026-12-10
 
-Versión actual: **1.0.1**
+Versión actual: **1.0.2**
 
 ## Resumen
 
@@ -32,6 +32,9 @@ El backend, el esquema PostgreSQL y el frontend responsive están implementados.
 - Eliminación segura de libros sin préstamos activos.
 - Vista de detalle de libros accesible al tocar la tarjeta.
 - Perfil accesible desde móvil.
+- Resumen de libros recibidos en Inicio con prestador y fecha de devolución.
+- Indicador visual de préstamos activos.
+- Inicial del usuario visible en el perfil móvil.
 - Identificación visible de la versión 1.0.1.
 - Normalización segura de fechas de préstamo para evitar valores inválidos.
 - Importación desde la agenda móvil mediante Contact Picker.

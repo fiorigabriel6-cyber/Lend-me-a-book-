@@ -83,19 +83,30 @@
           </div>
           <div class="topbar-actions">
             <button id="profile-button" class="icon-button" aria-label="Mi perfil">
-              <span aria-hidden="true">●</span>
+              <span id="profile-button-initial" class="profile-button-initial" aria-hidden="true">L</span>
               <span>Perfil</span>
             </button>
             <button id="notifications-button" class="icon-button" aria-label="Notificaciones">
               <span class="notification-icon" aria-hidden="true">♢</span>
               <span>Notificaciones</span>
               <b id="notification-count">0</b>
+              <i id="loan-status-dot" class="loan-status-dot hidden" aria-label="Hay préstamos activos"></i>
             </button>
           </div>
         </header>
 
         <main>
           <section id="view-library" class="view active">
+            <section id="borrowed-summary" class="borrowed-summary hidden" aria-labelledby="borrowed-summary-title">
+              <div class="borrowed-summary-heading">
+                <div>
+                  <p class="eyebrow">En tu lectura ahora</p>
+                  <h3 id="borrowed-summary-title">Libros que te prestaron</h3>
+                </div>
+                <button class="text-button" data-view="library" data-borrowed-only="true">Ver todos</button>
+              </div>
+              <div id="borrowed-summary-list" class="borrowed-summary-list"></div>
+            </section>
             <div class="toolbar">
               <input id="book-search" type="search" placeholder="Buscar por título, autor o contacto" />
               <div class="filter-row">
@@ -176,7 +187,7 @@
           <button id="modal-close" class="icon-button" aria-label="Cerrar">×</button>
         </div>
 
-        <footer class="app-version" aria-label="Versión de la aplicación">v1.0.1</footer>
+        <footer class="app-version" aria-label="Versión de la aplicación">v1.0.2</footer>
         <div id="modal-body"></div>
       </div>
     </div>

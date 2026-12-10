@@ -75,11 +75,24 @@ input:focus, select:focus { border-color: var(--terracotta); box-shadow: 0 0 0 3
 .topbar > div:nth-child(2) { display: none; }
 .icon-button { border: 1px solid var(--sand); border-radius: 12px; padding: 8px 10px; background: white; color: #2c221e; }
 .icon-button span { display: none; }
+.icon-button .profile-button-initial { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #2c221e; color: white; font: 700 11px "Lora", serif; }
 .icon-button b { display: grid; place-items: center; min-width: 22px; height: 22px; border-radius: 11px; background: var(--terracotta); color: white; font-size: 11px; }
 .notification-icon { display: inline-block; margin-right: 3px; font-size: 17px; line-height: 1; }
+#notifications-button { position: relative; }
+.loan-status-dot { position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border: 2px solid var(--paper); border-radius: 50%; background: var(--sage); }
 main { flex: 1; overflow: auto; padding: 16px 16px 88px; }
 .view { display: none; max-width: 1100px; margin: 0 auto; }
 .view.active { display: block; }
+.borrowed-summary { margin-bottom: 18px; padding: 16px; border: 1px solid rgba(59,110,92,.22); border-radius: 20px; background: var(--sage-light); }
+.borrowed-summary-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.borrowed-summary-heading h3 { margin: 0; font-size: 17px; }
+.borrowed-summary-list { display: grid; gap: 8px; }
+.borrowed-summary-item { display: grid; grid-template-columns: 42px 1fr auto; align-items: center; gap: 10px; padding: 10px; border-radius: 14px; background: rgba(255,255,255,.78); }
+.borrowed-summary-cover { display: grid; place-items: center; width: 42px; height: 54px; border-radius: 9px; color: white; font: 700 11px "Lora", serif; box-shadow: inset 4px 0 rgba(0,0,0,.15); }
+.borrowed-summary-item strong, .borrowed-summary-item span { display: block; }
+.borrowed-summary-item strong { font: 700 13px "Lora", serif; }
+.borrowed-summary-item span { color: var(--muted); font-size: 10px; }
+.borrowed-summary-date { color: var(--amber); font-size: 10px; font-weight: 700; text-align: right; }
 .toolbar { display: grid; gap: 12px; margin-bottom: 16px; }
 .filter-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
 .filter { flex: 0 0 auto; padding: 8px 12px; border: 1px solid var(--sand); border-radius: 999px; background: white; color: var(--muted); font-size: 12px; font-weight: 700; }
@@ -158,6 +171,7 @@ main { flex: 1; overflow: auto; padding: 16px 16px 88px; }
   .topbar > div:nth-child(2) { display: block; }
   .mobile-brand { display: none; }
   .icon-button span { display: inline; }
+  .icon-button .profile-button-initial { display: grid; }
   main { padding: 24px 28px 32px; }
   .toolbar { grid-template-columns: minmax(260px, 430px) 1fr; align-items: center; justify-content: space-between; }
   .filter-row { justify-content: flex-end; }
