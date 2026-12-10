@@ -81,11 +81,17 @@
             <h2 id="page-title">Mi biblioteca</h2>
             <p id="page-subtitle">Tus libros y préstamos</p>
           </div>
-          <button id="notifications-button" class="icon-button" aria-label="Notificaciones">
-            <span class="notification-icon" aria-hidden="true">♢</span>
-            <span>Notificaciones</span>
-            <b id="notification-count">0</b>
-          </button>
+          <div class="topbar-actions">
+            <button id="profile-button" class="icon-button" aria-label="Mi perfil">
+              <span aria-hidden="true">●</span>
+              <span>Perfil</span>
+            </button>
+            <button id="notifications-button" class="icon-button" aria-label="Notificaciones">
+              <span class="notification-icon" aria-hidden="true">♢</span>
+              <span>Notificaciones</span>
+              <b id="notification-count">0</b>
+            </button>
+          </div>
         </header>
 
         <main>
@@ -169,6 +175,8 @@
           <h3 id="modal-title"></h3>
           <button id="modal-close" class="icon-button" aria-label="Cerrar">×</button>
         </div>
+
+        <footer class="app-version" aria-label="Versión de la aplicación">v1.0.1</footer>
         <div id="modal-body"></div>
       </div>
     </div>

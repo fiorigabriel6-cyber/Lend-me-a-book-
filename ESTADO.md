@@ -2,6 +2,8 @@
 
 Última actualización: 2026-12-10
 
+Versión actual: **1.0.1**
+
 ## Resumen
 
 El backend, el esquema PostgreSQL y el frontend responsive están implementados. El flujo principal fue validado contra PostgreSQL 16; faltan pruebas automatizadas de integración y validación visual en dispositivos reales.
@@ -29,6 +31,8 @@ El backend, el esquema PostgreSQL y el frontend responsive están implementados.
 - Eliminación segura de contactos sin préstamos activos.
 - Eliminación segura de libros sin préstamos activos.
 - Vista de detalle de libros accesible al tocar la tarjeta.
+- Perfil accesible desde móvil.
+- Identificación visible de la versión 1.0.1.
 - Normalización segura de fechas de préstamo para evitar valores inválidos.
 - Importación desde la agenda móvil mediante Contact Picker.
 - Alta móvil con botón flotante y escaneo ISBN mediante cámara.

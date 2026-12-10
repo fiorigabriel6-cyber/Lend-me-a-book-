@@ -166,6 +166,26 @@ function renderAll() {
   if (state.map) renderMap();
 }
 
+function openProfile() {
+  const initial = state.user.name?.charAt(0)?.toUpperCase() || 'L';
+  openModal('Mi perfil', `
+    <div class="profile-summary">
+      <div class="profile-avatar">${escapeHtml(initial)}</div>
+      <dl>
+        <div><dt>Nombre</dt><dd>${escapeHtml(state.user.name)}</dd></div>
+        <div><dt>Email</dt><dd>${escapeHtml(state.user.email)}</dd></div>
+        <div><dt>Teléfono</dt><dd>${escapeHtml(state.user.phone || 'No informado')}</dd></div>
+        <div><dt>Versión</dt><dd>1.0.1</dd></div>
+      </dl>
+      <button id="profile-logout-button" class="secondary">Cerrar sesión</button>
+    </div>
+  `);
+  $('#profile-logout-button').addEventListener('click', () => {
+    closeModal();
+    logout();
+  });
+}
+
 function renderBooks() {
   const query = $('#book-search').value.toLowerCase().trim();
   const books = state.books.filter(book => {
@@ -881,6 +901,7 @@ $('#modal').addEventListener('click', event => {
   if (event.target === $('#modal')) closeModal();
 });
 $('#notifications-button').addEventListener('click', showNotifications);
+$('#profile-button').addEventListener('click', openProfile);
 $('#book-search').addEventListener('input', renderBooks);
 $$('[data-book-filter]').forEach(button => button.addEventListener('click', () => {
   state.filter = button.dataset.bookFilter;
