@@ -1,0 +1,1774 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Lend me a book — Tu biblioteca compartida</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts: Lora (literaria) & Plus Jakarta Sans (UI moderna) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Leaflet CSS & JS (OpenStreetMap) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            paper: '#FAF6F0',
+            surface: '#FFFFFF',
+            sand: '#F1EAE0',
+            terracotta: '#C85A32',
+            terracottaDark: '#A84623',
+            sage: '#3B6E5C',
+            sageLight: '#E8F1EE',
+            amberWarn: '#D9822B',
+            amberLight: '#FDF3E7',
+            espresso: '#2C221E',
+            muted: '#7A6C65'
+          },
+          fontFamily: {
+            serif: ['Lora', 'Georgia', 'serif'],
+            sans: ['Plus Jakarta Sans', 'system-ui', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Estilos base y scrollbar limpio */
+    body {
+      background-color: #FAF6F0;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      color: #2C221E;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Contenedor principal adaptable: Mobile-First -> Desktop Sidebar + Fluid Content */
+    #app-shell {
+      width: 100%;
+      height: 100dvh;
+      margin: 0 auto;
+      background-color: #FAF6F0;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    @media (min-width: 768px) {
+      #app-shell {
+        flex-direction: row;
+      }
+    }
+
+    /* Ocultar scrollbars manteniendo funcionalidad */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Animación láser del escáner ISBN */
+    @keyframes scanLine {
+      0%, 100% { top: 15%; opacity: 0.4; }
+      50% { top: 82%; opacity: 1; }
+    }
+    .scanner-laser {
+      animation: scanLine 2.2s ease-in-out infinite;
+    }
+
+    /* Ajuste Leaflet Z-index para no tapar modales */
+    .leaflet-container {
+      z-index: 10 !important;
+      font-family: 'Plus Jakarta Sans', sans-serif !important;
+    }
+    .leaflet-popup-content-wrapper {
+      border-radius: 16px !important;
+      box-shadow: 0 10px 25px rgba(44, 34, 30, 0.15) !important;
+      padding: 2px !important;
+    }
+    .leaflet-popup-content {
+      margin: 12px 14px !important;
+    }
+
+    /* Transiciones suaves */
+    .tab-fade {
+      animation: fadeIn 0.2s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- CONTENEDOR PRINCIPAL RESPONSIVE (MÓVIL + ESCRITORIO) -->
+  <div id="app-shell">
+    
+    <!-- ==================== SIDEBAR IZQUIERDO (SOLO ESCRITORIO >= 768px) ==================== -->
+    <aside class="hidden md:flex md:w-64 lg:w-72 bg-white border-r border-sand flex-col justify-between p-5 shrink-0 z-20">
+      <div>
+        <!-- Marca Desktop -->
+        <div class="flex items-center gap-3 pb-6 mb-6 border-b border-sand">
+          <div class="w-10 h-10 rounded-xl bg-terracotta text-white flex items-center justify-center shadow-sm shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="font-serif font-bold text-lg leading-tight tracking-tight text-espresso">Lend me a book</h1>
+            <p class="text-[11px] text-muted font-medium">Tu biblioteca compartida</p>
+          </div>
+        </div>
+
+        <!-- Botón Principal Agregar Libro Desktop -->
+        <button onclick="openAddBookModal()" class="w-full mb-6 py-3 px-4 rounded-2xl bg-terracotta hover:bg-terracottaDark text-white font-semibold text-sm shadow-md shadow-terracotta/20 flex items-center justify-center gap-2 transition active:scale-98">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          <span>Agregar Libro</span>
+        </button>
+
+        <!-- Navegación Desktop -->
+        <nav class="space-y-1.5">
+          <button onclick="switchTab('library')" data-tab="library" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-terracotta/10 text-terracotta transition">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 14v3m4-3v3m4-3v3M3 21h18M3 10h18M3 7l9-4 9 4M4 10h16v11H4V10z" />
+            </svg>
+            <span>Biblioteca</span>
+          </button>
+
+          <button onclick="switchTab('map')" data-tab="map" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-muted hover:bg-paper hover:text-espresso transition">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+            </svg>
+            <span>Mapa y Radar</span>
+          </button>
+
+          <button onclick="switchTab('contacts')" data-tab="contacts" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-muted hover:bg-paper hover:text-espresso transition">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+            </svg>
+            <span>Amigos Lectores</span>
+          </button>
+
+          <button onclick="switchTab('history')" data-tab="history" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-muted hover:bg-paper hover:text-espresso transition">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span>Historial</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Resumen rápido y Perfil en Sidebar Desktop -->
+      <div class="space-y-3 pt-4 border-t border-sand">
+        <div class="p-3 rounded-2xl bg-paper border border-sand" id="sidebar-quick-stats">
+          <!-- Renderizado dinámicamente por JS -->
+        </div>
+
+        <button onclick="openAccountModal()" class="w-full p-2.5 rounded-2xl hover:bg-paper border border-transparent hover:border-sand flex items-center gap-3 transition text-left">
+          <div class="w-9 h-9 rounded-full bg-espresso text-white font-serif font-bold flex items-center justify-center text-sm shrink-0">M</div>
+          <div class="min-w-0 flex-1">
+            <p class="text-xs font-bold text-espresso truncate">Martín Gómez</p>
+            <p class="text-[11px] text-sage font-medium truncate">● Cuenta activa</p>
+          </div>
+          <svg class="w-4 h-4 text-muted shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
+      </div>
+    </aside>
+
+    <!-- ==================== COLUMNA DERECHA (HEADER + CONTENIDO FLUIDO) ==================== -->
+    <div class="flex-1 flex flex-col min-w-0 h-full relative">
+
+      <!-- HEADER SUPERIOR RESPONSIVE -->
+      <header class="bg-paper/95 backdrop-blur-md border-b border-sand px-4 md:px-8 pt-3.5 pb-3 flex items-center justify-between z-20 shrink-0">
+        <!-- Logo visible solo en móvil (< 768px) -->
+        <div class="flex md:hidden items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-terracotta text-white flex items-center justify-center shadow-sm">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="font-serif font-bold text-lg leading-tight tracking-tight text-espresso">Lend me a book</h1>
+            <p class="text-[11px] text-muted font-medium" id="header-subtitle">Hola, Martín • 6 libros</p>
+          </div>
+        </div>
+
+        <!-- Título dinámico de vista visible solo en Desktop (>= 768px) -->
+        <div class="hidden md:block">
+          <h2 id="desktop-page-title" class="font-serif font-bold text-xl text-espresso">Mi Biblioteca</h2>
+          <p id="desktop-page-subtitle" class="text-xs text-muted">Gestioná tus libros, préstamos activos y devoluciones</p>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <!-- Botón Cuenta / Simular Receptor -->
+          <button onclick="openAccountModal()" title="Tu cuenta y simulación de receptor" class="px-3 py-1.5 rounded-full bg-sand hover:bg-[#E5DCD0] text-espresso text-xs font-semibold flex items-center gap-1.5 transition">
+            <span class="w-2 h-2 rounded-full bg-sage"></span>
+            <span id="current-user-badge">Martín</span>
+            <span class="hidden sm:inline text-muted font-normal">• Demo Receptor</span>
+          </button>
+
+          <!-- Campanita de Notificaciones -->
+          <button onclick="toggleNotificationsModal()" class="relative p-2 md:px-3.5 md:py-2 rounded-full bg-white border border-sand hover:bg-sand/50 text-espresso transition shadow-2xs flex items-center gap-2" aria-label="Notificaciones">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+            </svg>
+            <span class="hidden md:inline text-xs font-semibold">Recordatorios</span>
+            <span id="notif-badge" class="absolute -top-1 -right-1 md:static w-4 h-4 md:w-5 md:h-5 rounded-full bg-terracotta text-white text-[10px] font-bold flex items-center justify-center shadow-2xs">3</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- ÁREA DE CONTENIDO DINÁMICO (TABS) -->
+      <main id="main-content" class="flex-1 overflow-y-auto no-scrollbar relative">
+        
+        <!-- ==================== TAB 1: BIBLIOTECA ==================== -->
+        <section id="view-library" class="p-4 md:p-8 pb-24 md:pb-10 max-w-[1200px] mx-auto tab-fade">
+          <!-- Barra superior de búsqueda y filtros en fila en escritorio -->
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-5">
+            <!-- Buscador -->
+            <div class="relative flex-1 max-w-md">
+              <svg class="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+              <input type="text" id="library-search" oninput="renderLibrary()" placeholder="Buscar por título, autor o persona..." class="w-full pl-10 pr-4 py-2.5 bg-white border border-sand rounded-2xl text-sm focus:outline-none focus:border-terracotta transition shadow-2xs" />
+            </div>
+
+            <!-- Filtros rápidos -->
+            <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1 lg:pb-0" id="library-filters">
+              <button onclick="setLibraryFilter('all')" data-filter="all" class="filter-pill px-3.5 py-2 rounded-full text-xs font-semibold bg-espresso text-white whitespace-nowrap transition">Todos</button>
+              <button onclick="setLibraryFilter('available')" data-filter="available" class="filter-pill px-3.5 py-2 rounded-full text-xs font-semibold bg-white text-muted border border-sand whitespace-nowrap transition">Disponibles</button>
+              <button onclick="setLibraryFilter('lent')" data-filter="lent" class="filter-pill px-3.5 py-2 rounded-full text-xs font-semibold bg-white text-muted border border-sand whitespace-nowrap transition">Prestados (Di)</button>
+              <button onclick="setLibraryFilter('borrowed')" data-filter="borrowed" class="filter-pill px-3.5 py-2 rounded-full text-xs font-semibold bg-white text-muted border border-sand whitespace-nowrap transition">Me prestaron</button>
+            </div>
+          </div>
+
+          <!-- Grilla adaptable de libros (1 col móvil -> 2 col tablet/laptop -> 3 col escritorio amplio) -->
+          <div id="books-list" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 md:gap-4">
+            <!-- Renderizado por JS -->
+          </div>
+        </section>
+
+        <!-- ==================== TAB 2: MAPA (OPENSTREETMAP SPLIT EN DESKTOP) ==================== -->
+        <section id="view-map" class="hidden h-full flex flex-col relative tab-fade">
+          <!-- Barra superior de estado sobre el mapa -->
+          <div class="p-3 md:px-8 bg-paper/95 backdrop-blur-sm border-b border-sand z-20 flex items-center justify-between gap-2 shrink-0">
+            <div>
+              <h2 class="font-serif font-bold text-sm md:text-base text-espresso">Radar de Libros en Préstamo</h2>
+              <p class="text-[11px] md:text-xs text-muted flex items-center gap-1">
+                <svg class="w-3.5 h-3.5 text-sage shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.34 16.67 2 12.225 2 7c0-.682.057-1.35.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+                Privacidad estilo Airbnb: muestra un radio aproximado de 300m
+              </p>
+            </div>
+            <button onclick="locateUserGPS()" class="px-3.5 py-2 rounded-xl bg-white border border-sand hover:bg-sand text-xs font-semibold text-espresso flex items-center gap-1.5 shadow-2xs shrink-0 transition">
+              <svg class="w-4 h-4 text-terracotta" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+              <span>Mi ubicación GPS</span>
+            </button>
+          </div>
+
+          <!-- Layout Split en Desktop: Mapa a la izquierda + Lista lateral a la derecha -->
+          <div class="flex-1 flex flex-col lg:flex-row relative overflow-hidden">
+            <!-- Contenedor Leaflet -->
+            <div id="leaflet-map" class="flex-1 w-full h-full bg-sand"></div>
+
+            <!-- Lista de libros activos: Carrusel inferior en móvil -> Panel lateral derecho en Desktop -->
+            <div class="absolute bottom-3 left-0 right-0 z-20 px-3 lg:static lg:w-80 xl:w-96 lg:bg-paper lg:border-l lg:border-sand lg:p-4 lg:overflow-y-auto">
+              <h3 class="hidden lg:block font-serif font-bold text-sm text-espresso mb-3">Libros geolocalizados</h3>
+              <div id="map-cards-carousel" class="flex lg:flex-col gap-2.5 overflow-x-auto lg:overflow-x-visible no-scrollbar pb-1">
+                <!-- Tarjetas renderizadas por JS -->
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 3: CONTACTOS Y FAVORITOS ==================== -->
+        <section id="view-contacts" class="hidden p-4 md:p-8 pb-24 md:pb-10 max-w-[1200px] mx-auto tab-fade">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+            <div>
+              <h2 class="font-serif font-bold text-lg md:text-xl text-espresso">Amigos Lectores</h2>
+              <p class="text-xs text-muted">Sin solicitudes de amistad: conectá directo desde tu agenda</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="importFromPhoneContacts()" class="px-3.5 py-2 rounded-xl bg-white border border-terracotta/40 hover:bg-terracotta/5 text-espresso text-xs font-semibold transition flex items-center gap-1.5">
+                <svg class="w-4 h-4 text-terracotta" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+                <span>Importar agenda</span>
+              </button>
+              <button onclick="openAddContactModal()" class="px-3.5 py-2 rounded-xl bg-terracotta text-white text-xs font-semibold shadow-2xs hover:bg-terracottaDark transition flex items-center gap-1">
+                <span>+ Nuevo</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Toggle Favoritos / Todos -->
+          <div class="flex gap-2 mb-5 max-w-sm">
+            <button onclick="setContactFilter('favorites')" id="btn-contact-fav" class="flex-1 py-2 rounded-xl text-xs font-semibold bg-espresso text-white transition">★ Favoritos</button>
+            <button onclick="setContactFilter('all')" id="btn-contact-all" class="flex-1 py-2 rounded-xl text-xs font-semibold bg-white text-muted border border-sand transition">Todos los contactos</button>
+          </div>
+
+          <!-- Grilla adaptable de contactos -->
+          <div id="contacts-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            <!-- Renderizado por JS -->
+          </div>
+        </section>
+
+        <!-- ==================== TAB 4: HISTORIAL ==================== -->
+        <section id="view-history" class="hidden p-4 md:p-8 pb-24 md:pb-10 max-w-[900px] mx-auto tab-fade">
+          <div class="flex items-center justify-between mb-5">
+            <div>
+              <h2 class="font-serif font-bold text-lg md:text-xl text-espresso">Historial Literario</h2>
+              <p class="text-xs text-muted">Cada libro que prestaste, leíste o recibiste</p>
+            </div>
+            <button onclick="resetDemoData()" class="px-3 py-2 rounded-xl bg-sand hover:bg-[#E5DCD0] text-xs font-semibold text-espresso transition">
+              ↻ Resetear Demo
+            </button>
+          </div>
+
+          <!-- Resumen estadístico -->
+          <div class="grid grid-cols-3 gap-3 md:gap-4 mb-6" id="history-stats">
+            <!-- Renderizado por JS -->
+          </div>
+
+          <!-- Timeline de movimientos -->
+          <h3 class="text-xs font-bold uppercase tracking-wider text-muted mb-3">Actividad reciente</h3>
+          <div id="history-timeline" class="relative pl-4 border-l-2 border-sand space-y-4">
+            <!-- Renderizado por JS -->
+          </div>
+        </section>
+
+      </main>
+
+      <!-- BOTÓN FLOTANTE (+ AGREGAR LIBRO SOLO EN MÓVIL < 768px) -->
+      <button id="fab-add-book" onclick="openAddBookModal()" class="md:hidden absolute bottom-20 right-4 z-20 px-4 py-3.5 rounded-full bg-terracotta hover:bg-terracottaDark text-white shadow-lg shadow-terracotta/30 flex items-center gap-2 font-semibold text-sm transition transform active:scale-95">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+        </svg>
+        <span>Agregar</span>
+      </button>
+
+      <!-- BARRA DE NAVEGACIÓN INFERIOR (SOLO EN MÓVIL < 768px) -->
+      <nav class="md:hidden bg-white border-t border-sand px-2 py-2 flex items-center justify-around z-20 shrink-0">
+        <button onclick="switchTab('library')" data-tab="library" class="nav-btn flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-terracotta transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 14v3m4-3v3m4-3v3M3 21h18M3 10h18M3 7l9-4 9 4M4 10h16v11H4V10z" />
+          </svg>
+          <span class="text-[11px] font-semibold">Biblioteca</span>
+        </button>
+
+        <button onclick="switchTab('map')" data-tab="map" class="nav-btn flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-muted hover:text-espresso transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+          </svg>
+          <span class="text-[11px] font-medium">Mapa</span>
+        </button>
+
+        <button onclick="switchTab('contacts')" data-tab="contacts" class="nav-btn flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-muted hover:text-espresso transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <span class="text-[11px] font-medium">Amigos</span>
+        </button>
+
+        <button onclick="switchTab('history')" data-tab="history" class="nav-btn flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-muted hover:text-espresso transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span class="text-[11px] font-medium">Historial</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- ==================== MODAL 1: AGREGAR LIBRO (MANUAL + ISBN SCANNER) ==================== -->
+    <div id="modal-add-book" class="hidden fixed inset-0 bg-espresso/50 backdrop-blur-xs z-40 flex items-end md:items-center justify-center md:p-4">
+      <div class="bg-paper w-full md:max-w-lg max-h-[90vh] rounded-t-3xl md:rounded-3xl p-5 md:p-6 overflow-y-auto no-scrollbar shadow-2xl border border-sand">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="font-serif font-bold text-lg text-espresso">Agregar a tu biblioteca</h3>
+          <button onclick="closeModal('modal-add-book')" class="p-1.5 rounded-full bg-sand hover:bg-[#E5DCD0] text-espresso transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <!-- Selector Modo: Escanear ISBN vs Manual -->
+        <div class="grid grid-cols-2 gap-2 p-1 bg-sand rounded-2xl mb-4">
+          <button onclick="switchAddMode('isbn')" id="tab-add-isbn" class="py-2 rounded-xl text-xs font-bold bg-white text-espresso shadow-2xs transition flex items-center justify-center gap-1.5">
+            <svg class="w-4 h-4 text-terracotta" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm14 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
+            Escanear / ISBN
+          </button>
+          <button onclick="switchAddMode('manual')" id="tab-add-manual" class="py-2 rounded-xl text-xs font-semibold text-muted transition">
+            Carga Manual
+          </button>
+        </div>
+
+        <!-- Sección Simulador Escáner ISBN -->
+        <div id="section-isbn" class="mb-4">
+          <div class="relative h-36 rounded-2xl bg-espresso overflow-hidden flex flex-col items-center justify-center text-white mb-3 border-2 border-terracotta/40">
+            <!-- Esquinas de visor -->
+            <div class="w-48 h-20 border-2 border-white/60 rounded-lg relative flex items-center justify-center">
+              <!-- Código de barras simulado SVG -->
+              <svg class="w-36 h-12 text-white/80" viewBox="0 0 120 40" fill="currentColor">
+                <rect x="4" y="4" width="3" height="32"/><rect x="10" y="4" width="1" height="32"/><rect x="14" y="4" width="4" height="32"/>
+                <rect x="22" y="4" width="2" height="32"/><rect x="28" y="4" width="1" height="32"/><rect x="33" y="4" width="5" height="32"/>
+                <rect x="42" y="4" width="2" height="32"/><rect x="47" y="4" width="3" height="32"/><rect x="54" y="4" width="1" height="32"/>
+                <rect x="59" y="4" width="4" height="32"/><rect x="67" y="4" width="2" height="32"/><rect x="73" y="4" width="1" height="32"/>
+                <rect x="78" y="4" width="3" height="32"/><rect x="85" y="4" width="4" height="32"/><rect x="93" y="4" width="1" height="32"/>
+                <rect x="98" y="4" width="2" height="32"/><rect x="104" y="4" width="4" height="32"/><rect x="112" y="4" width="2" height="32"/>
+              </svg>
+              <div class="scanner-laser absolute left-1 right-1 h-0.5 bg-terracotta shadow-[0_0_8px_#C85A32]"></div>
+            </div>
+            <p class="text-[11px] text-white/80 mt-2">Apuntá al código de barras o probá un ISBN de ejemplo:</p>
+          </div>
+
+          <!-- Chips de ISBN rápidos para demo -->
+          <div class="flex flex-wrap gap-1.5 mb-3">
+            <button type="button" onclick="lookupISBN('9789875666481')" class="px-2.5 py-1 rounded-lg bg-white border border-sand hover:border-terracotta text-[11px] font-medium text-espresso transition">
+              📖 El Túnel (Sabato)
+            </button>
+            <button type="button" onclick="lookupISBN('9788437604947')" class="px-2.5 py-1 rounded-lg bg-white border border-sand hover:border-terracotta text-[11px] font-medium text-espresso transition">
+              📖 Pedro Páramo (Rulfo)
+            </button>
+            <button type="button" onclick="lookupISBN('9789500729000')" class="px-2.5 py-1 rounded-lg bg-white border border-sand hover:border-terracotta text-[11px] font-medium text-espresso transition">
+              📖 Ficciones (Borges)
+            </button>
+          </div>
+
+          <!-- Input manual de ISBN -->
+          <div class="flex gap-2">
+            <input type="text" id="isbn-input" placeholder="Ingresá ISBN (ej: 9789875666481)" class="flex-1 px-3 py-2 bg-white border border-sand rounded-xl text-xs focus:outline-none focus:border-terracotta" />
+            <button type="button" onclick="lookupISBN(document.getElementById('isbn-input').value)" id="btn-isbn-search" class="px-3.5 py-2 rounded-xl bg-espresso text-white text-xs font-semibold hover:bg-espresso/90 transition">
+              Buscar
+            </button>
+          </div>
+        </div>
+
+        <!-- Formulario de datos del libro -->
+        <form id="form-add-book" onsubmit="handleSaveBook(event)" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-espresso mb-1">Título del libro *</label>
+            <input type="text" id="book-title" required placeholder="Ej: Cien años de soledad" class="w-full px-3.5 py-2.5 bg-white border border-sand rounded-xl text-sm focus:outline-none focus:border-terracotta" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-semibold text-espresso mb-1">Autor/a *</label>
+              <input type="text" id="book-author" required placeholder="Ej: G. García Márquez" class="w-full px-3.5 py-2.5 bg-white border border-sand rounded-xl text-sm focus:outline-none focus:border-terracotta" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-espresso mb-1">Género</label>
+              <select id="book-genre" class="w-full px-3 py-2.5 bg-white border border-sand rounded-xl text-sm focus:outline-none focus:border-terracotta">
+                <option value="Novela">Novela</option>
+                <option value="Cuentos">Cuentos</option>
+                <option value="Ciencia Ficción">Ciencia Ficción</option>
+                <option value="Ensayo">Ensayo</option>
+                <option value="Poesía">Poesía</option>
+                <option value="Biografía">Biografía</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Estado inicial: Es mío vs Me lo prestaron -->
+          <div>
+            <label class="block text-xs font-semibold text-espresso mb-1">¿De quién es el libro?</label>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="cursor-pointer">
+                <input type="radio" name="ownership" value="mine" checked onchange="toggleBorrowedFields()" class="peer sr-only" />
+                <div class="p-2.5 rounded-xl border border-sand bg-white peer-checked:border-sage peer-checked:bg-sageLight text-center text-xs font-semibold transition">
+                  📚 Es mío (Disponible)
+                </div>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="ownership" value="borrowed" onchange="toggleBorrowedFields()" class="peer sr-only" />
+                <div class="p-2.5 rounded-xl border border-sand bg-white peer-checked:border-terracotta peer-checked:bg-terracotta/10 text-center text-xs font-semibold transition">
+                  🤝 Me lo prestaron
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- Campos extra si "Me lo prestaron" -->
+          <div id="borrowed-extra-fields" class="hidden space-y-2.5 p-3 rounded-2xl bg-sand/60 border border-sand">
+            <div>
+              <label class="block text-xs font-semibold text-espresso mb-1">¿Quién te lo prestó?</label>
+              <select id="borrowed-from-contact" class="w-full px-3 py-2 bg-white border border-sand rounded-xl text-xs"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-espresso mb-1">Fecha límite de devolución</label>
+              <input type="date" id="borrowed-due-date" class="w-full px-3 py-2 bg-white border border-sand rounded-xl text-xs" />
+            </div>
+          </div>
+
+          <button type="submit" class="w-full py-3 rounded-2xl bg-terracotta hover:bg-terracottaDark text-white font-bold text-sm shadow-md transition mt-2">
+            Guardar en mi biblioteca
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL 2: PRESTAR LIBRO ==================== -->
+    <div id="modal-lend-book" class="hidden fixed inset-0 bg-espresso/50 backdrop-blur-xs z-40 flex items-end md:items-center justify-center md:p-4">
+      <div class="bg-paper w-full md:max-w-lg max-h-[90vh] rounded-t-3xl md:rounded-3xl p-5 md:p-6 overflow-y-auto no-scrollbar shadow-2xl border border-sand">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-serif font-bold text-lg text-espresso">Registrar préstamo</h3>
+          <button onclick="closeModal('modal-lend-book')" class="p-1.5 rounded-full bg-sand hover:bg-[#E5DCD0] text-espresso transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <!-- Resumen libro seleccionado -->
+        <div id="lend-book-preview" class="p-3 rounded-2xl bg-white border border-sand flex items-center gap-3 mb-4"></div>
+
+        <form onsubmit="handleConfirmLend(event)" class="space-y-3.5">
+          <input type="hidden" id="lend-book-id" />
+
+          <div>
+            <label class="block text-xs font-semibold text-espresso mb-1">¿A quién se lo prestás?</label>
+            <select id="lend-contact-select" required class="w-full px-3.5 py-2.5 bg-white border border-sand rounded-xl text-sm focus:outline-none focus:border-terracotta"></select>
+            <p id="lend-account-notice" class="text-[11px] text-sage mt-1 flex items-center gap-1">
+              <!-- Mensaje dinámico sobre si tiene cuenta -->
+            </p>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-espresso mb-1.5">Período de préstamo</label>
+            <div class="grid grid-cols-3 gap-2 mb-2">
+              <button type="button" onclick="setLoanDays(7)" class="loan-day-btn py-2 rounded-xl bg-white border border-sand text-xs font-semibold hover:border-terracotta transition">7 días</button>
+              <button type="button" onclick="setLoanDays(15)" class="loan-day-btn py-2 rounded-xl bg-terracotta text-white text-xs font-semibold transition">15 días</button>
+              <button type="button" onclick="setLoanDays(30)" class="loan-day-btn py-2 rounded-xl bg-white border border-sand text-xs font-semibold hover:border-terracotta transition">30 días</button>
+            </div>
+            <input type="date" id="lend-due-date" required class="w-full px-3.5 py-2 bg-white border border-sand rounded-xl text-xs" />
+          </div>
+
+          <!-- Opción de ubicación GPS -->
+          <div class="p-3 rounded-2xl bg-white border border-sand">
+            <label class="flex items-start gap-2.5 cursor-pointer">
+              <input type="checkbox" id="lend-capture-gps" checked class="mt-0.5 accent-terracotta w-4 h-4" />
+              <div>
+                <p class="text-xs font-semibold text-espresso">Registrar zona en el mapa (Radio 300m)</p>
+                <p class="text-[11px] text-muted">Usa el GPS del receptor al aceptar el préstamo en su cuenta, manteniendo privacidad estilo Airbnb.</p>
+              </div>
+            </label>
+          </div>
+
+          <button type="submit" class="w-full py-3 rounded-2xl bg-terracotta hover:bg-terracottaDark text-white font-bold text-sm shadow-md transition">
+            Confirmar préstamo y notificar
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL 3: NOTIFICACIONES Y RECORDATORIOS ==================== -->
+    <div id="modal-notifications" class="hidden fixed inset-0 bg-espresso/50 backdrop-blur-xs z-40 flex items-start md:items-center justify-center pt-14 md:pt-0 px-3 md:p-4">
+      <div class="bg-paper w-full md:max-w-lg max-h-[82vh] rounded-3xl p-4 md:p-6 overflow-y-auto no-scrollbar shadow-2xl border border-sand">
+        <div class="flex items-center justify-between pb-3 mb-3 border-b border-sand">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-terracotta"></span>
+            <h3 class="font-serif font-bold text-base md:text-lg text-espresso">Recordatorios y Alertas</h3>
+          </div>
+          <button onclick="closeModal('modal-notifications')" class="p-1.5 rounded-full bg-sand hover:bg-[#E5DCD0] text-espresso transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <div id="notifications-list" class="space-y-2.5">
+          <!-- Renderizado por JS -->
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL 4: AGREGAR CONTACTO / IMPORTAR AGENDA ==================== -->
+    <div id="modal-contact" class="hidden fixed inset-0 bg-espresso/50 backdrop-blur-xs z-40 flex items-end md:items-center justify-center md:p-4">
+      <div class="bg-paper w-full md:max-w-md rounded-t-3xl md:rounded-3xl p-5 md:p-6 shadow-2xl border border-sand">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="font-serif font-bold text-lg text-espresso" id="contact-modal-title">Agregar amigo lector</h3>
+          <button onclick="closeModal('modal-contact')" class="p-1.5 rounded-full bg-sand hover:bg-[#E5DCD0] text-espresso transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <!-- Contenido dinámico: Formulario manual o Selector de Agenda Simulada -->
+        <div id="contact-modal-body"></div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL 5: CUENTA Y SIMULACIÓN DE RECEPTOR ==================== -->
+    <div id="modal-account" class="hidden fixed inset-0 bg-espresso/50 backdrop-blur-xs z-40 flex items-end md:items-center justify-center md:p-4">
+      <div class="bg-paper w-full md:max-w-md rounded-t-3xl md:rounded-3xl p-5 md:p-6 shadow-2xl border border-sand">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-serif font-bold text-lg text-espresso">Cuenta & Demo Flujo Receptor</h3>
+          <button onclick="closeModal('modal-account')" class="p-1.5 rounded-full bg-sand hover:bg-[#E5DCD0] text-espresso transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <!-- Contenido dinámico: Formulario manual o Selector de Agenda Simulada -->
+        <div id="contact-modal-body"></div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL 5: CUENTA Y SIMULACIÓN DE RECEPTOR ==================== -->
+    <div id="modal-account" class="hidden absolute inset-0 bg-espresso/50 backdrop-blur-xs z-40 flex items-end sm:items-center justify-center">
+      <div class="bg-paper w-full rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-serif font-bold text-lg text-espresso">Cuenta & Demo Flujo Receptor</h3>
+          <button onclick="closeModal('modal-account')" class="p-1.5 rounded-full bg-sand text-espresso">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-white border border-sand mb-4">
+          <div class="flex items-center gap-3 mb-2">
+            <div class="w-11 h-11 rounded-full bg-espresso text-white font-serif font-bold flex items-center justify-center text-base">M</div>
+            <div>
+              <p class="font-bold text-sm text-espresso">Martín Gómez</p>
+              <p class="text-xs text-muted">martin.lector@email.com • Cuenta verificada ✓</p>
+            </div>
+          </div>
+          <p class="text-xs text-muted leading-relaxed">
+            En <strong>Lend me a book</strong>, cuando prestás un libro, tu amigo recibe una solicitud en su cuenta para confirmar la recepción y compartir su zona aproximada (300m).
+          </p>
+        </div>
+
+        <!-- Simulador interactivo de cómo lo ve el amigo que recibe -->
+        <div class="p-3.5 rounded-2xl bg-sageLight border border-sage/30 mb-4">
+          <p class="text-xs font-bold text-sage mb-1">📲 Vista previa: Solicitud en cuenta de receptor</p>
+          <p class="text-xs text-espresso mb-3">
+            "<strong>Martín</strong> quiere prestarte <em>Rayuela</em> por 15 días. Al aceptar, se compartirá tu zona aproximada (radio 300m)."
+          </p>
+          <button onclick="simulateRecipientAccept()" class="w-full py-2.5 rounded-xl bg-sage text-white text-xs font-bold shadow-xs hover:bg-sage/90 transition">
+            Simular que mi amigo acepta y activa GPS
+          </button>
+        </div>
+
+        <button onclick="closeModal('modal-account')" class="w-full py-2.5 rounded-xl bg-sand text-espresso text-xs font-bold">
+          Cerrar
+        </button>
+      </div>
+    </div>
+
+    <!-- TOAST FLOTANTE DE FEEDBACK -->
+    <div id="toast" class="hidden fixed top-16 left-4 right-4 md:left-auto md:right-8 md:w-96 z-50 bg-espresso text-white px-4 py-3 rounded-2xl shadow-xl text-xs font-medium flex items-center justify-between transition-all">
+      <span id="toast-message">Acción completada</span>
+    </div>
+
+  </div>
+
+  <!-- LÓGICA DE LA APLICACIÓN -->
+  <script>
+    // ==================== DATOS DE MUESTRA INICIALES ====================
+    const STORAGE_KEY = 'lend_me_a_book_v1';
+
+    // Coordenadas base (Buenos Aires / Palermo - Recoleta - Belgrano - Caballito)
+    const DEFAULT_CENTER = [-34.5885, -58.4105];
+
+    const INITIAL_DATA = {
+      user: { name: 'Martín', email: 'martin@lendmeabook.app' },
+      contacts: [
+        { id: 'c1', name: 'Lucas Fernández', phone: '5491144556677', favorite: true, hasAccount: true, avatarColor: '#C85A32' },
+        { id: 'c2', name: 'Sofía Martínez', phone: '5491155667788', favorite: true, hasAccount: true, avatarColor: '#3B6E5C' },
+        { id: 'c3', name: 'Camila Rossi', phone: '5491166778899', favorite: true, hasAccount: true, avatarColor: '#8C5E58' },
+        { id: 'c4', name: 'Julián Pereyra', phone: '5491133445566', favorite: false, hasAccount: false, avatarColor: '#5B6C8F' },
+        { id: 'c5', name: 'Valeria Díaz', phone: '5491122334455', favorite: false, hasAccount: true, avatarColor: '#A67B5B' }
+      ],
+      books: [
+        {
+          id: 'b1',
+          title: 'Rayuela',
+          author: 'Julio Cortázar',
+          genre: 'Novela',
+          coverColor: '#C85A32',
+          status: 'lent', // available | lent | borrowed
+          contactId: 'c1',
+          dueDate: getRelativeDate(0), // Vence HOY
+          lat: -34.5832,
+          lng: -58.4215,
+          zoneName: 'Palermo Soho'
+        },
+        {
+          id: 'b2',
+          title: 'El Aleph',
+          author: 'Jorge Luis Borges',
+          genre: 'Cuentos',
+          coverColor: '#2E4A62',
+          status: 'borrowed',
+          contactId: 'c2',
+          dueDate: getRelativeDate(2), // Vence en 2 días
+          lat: -34.5955,
+          lng: -58.3980,
+          zoneName: 'Recoleta'
+        },
+        {
+          id: 'b3',
+          title: 'Los siete locos',
+          author: 'Roberto Arlt',
+          genre: 'Novela',
+          coverColor: '#3B6E5C',
+          status: 'lent',
+          contactId: 'c3',
+          dueDate: getRelativeDate(9), // Vence en 9 días
+          lat: -34.5680,
+          lng: -58.4450,
+          zoneName: 'Belgrano'
+        },
+        {
+          id: 'b4',
+          title: 'Distancia de rescate',
+          author: 'Samanta Schweblin',
+          genre: 'Novela',
+          coverColor: '#7A4968',
+          status: 'available',
+          contactId: null,
+          dueDate: null,
+          lat: null,
+          lng: null,
+          zoneName: null
+        },
+        {
+          id: 'b5',
+          title: 'Crónica de una muerte anunciada',
+          author: 'Gabriel García Márquez',
+          genre: 'Novela',
+          coverColor: '#B57C38',
+          status: 'available',
+          contactId: null,
+          dueDate: null,
+          lat: null,
+          lng: null,
+          zoneName: null
+        },
+        {
+          id: 'b6',
+          title: 'El Eternauta',
+          author: 'H. G. Oesterheld',
+          genre: 'Ciencia Ficción',
+          coverColor: '#3D3B40',
+          status: 'lent',
+          contactId: 'c5',
+          dueDate: getRelativeDate(-2), // Vencido hace 2 días
+          lat: -34.6158,
+          lng: -58.4333,
+          zoneName: 'Caballito'
+        }
+      ],
+      history: [
+        { id: 'h1', type: 'lent', bookTitle: 'Rayuela', contactName: 'Lucas Fernández', date: getRelativeDate(-15), note: 'Préstamo por 15 días • Zona Palermo' },
+        { id: 'h2', type: 'borrowed', bookTitle: 'El Aleph', contactName: 'Sofía Martínez', date: getRelativeDate(-12), note: 'Te lo prestó en Recoleta' },
+        { id: 'h3', type: 'returned', bookTitle: 'Sapiens', contactName: 'Camila Rossi', date: getRelativeDate(-20), note: 'Devuelto en perfecto estado' },
+        { id: 'h4', type: 'lent', bookTitle: 'El Eternauta', contactName: 'Valeria Díaz', date: getRelativeDate(-17), note: 'Préstamo por 15 días • Caballito' }
+      ]
+    };
+
+    // Catálogo local de respaldo para el escáner ISBN
+    const MOCK_ISBN_DB = {
+      '9789875666481': { title: 'El Túnel', author: 'Ernesto Sabato', genre: 'Novela' },
+      '9788437604947': { title: 'Pedro Páramo', author: 'Juan Rulfo', genre: 'Novela' },
+      '9789500729000': { title: 'Ficciones', author: 'Jorge Luis Borges', genre: 'Cuentos' },
+      '9788420471839': { title: 'La ciudad y los perros', author: 'Mario Vargas Llosa', genre: 'Novela' }
+    };
+
+    // Contactos simulados de la agenda del teléfono
+    const SIMULATED_PHONE_CONTACTS = [
+      { name: 'Diego Morales', phone: '5491177889900', hasAccount: true },
+      { name: 'Florencia Castro', phone: '5491188990011', hasAccount: false },
+      { name: 'Mateo Silva', phone: '5491199001122', hasAccount: true },
+      { name: 'Ana Paula Ríos', phone: '5491144332211', hasAccount: false }
+    ];
+
+    // Estado global
+    let appState = loadState();
+    let currentTab = 'library';
+    let libraryFilter = 'all';
+    let contactFilter = 'favorites';
+    let leafletMap = null;
+    let mapLayers = [];
+
+    // Utilidades de fechas
+    function getRelativeDate(daysOffset) {
+      const d = new Date();
+      d.setDate(d.getDate() + daysOffset);
+      return d.toISOString().split('T')[0];
+    }
+
+    function getDaysDiff(dateStr) {
+      if (!dateStr) return null;
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const target = new Date(dateStr + 'T00:00:00');
+      const diffTime = target - today;
+      return Math.round(diffTime / (1000 * 60 * 60 * 24));
+    }
+
+    function formatFriendlyDate(dateStr) {
+      if (!dateStr) return '';
+      const [y, m, d] = dateStr.split('-');
+      return `${d}/${m}/${y}`;
+    }
+
+    // Persistencia en localStorage
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) return JSON.parse(saved);
+      } catch (e) {
+        console.warn('Error leyendo localStorage', e);
+      }
+      return JSON.parse(JSON.stringify(INITIAL_DATA));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        console.warn('Error guardando localStorage', e);
+      }
+      updateHeaderAndBadges();
+    }
+
+    function resetDemoData() {
+      localStorage.removeItem(STORAGE_KEY);
+      appState = JSON.parse(JSON.stringify(INITIAL_DATA));
+      saveState();
+      renderAll();
+      if (leafletMap) renderMapMarkers();
+      showToast('✨ Datos de demostración restaurados');
+    }
+
+    // ==================== NAVEGACIÓN ENTRE TABS ====================
+    function switchTab(tabName) {
+      currentTab = tabName;
+      ['library', 'map', 'contacts', 'history'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tabName);
+      });
+
+      // Actualizar títulos en el Header de Escritorio
+      const pageMeta = {
+        library: { title: 'Mi Biblioteca', sub: 'Gestioná tus libros, préstamos activos y devoluciones' },
+        map: { title: 'Mapa y Radar de Libros', sub: 'Ubicación aproximada (radio 300m) de tus préstamos activos' },
+        contacts: { title: 'Amigos Lectores', sub: 'Tus contactos favoritos sin solicitudes de amistad' },
+        history: { title: 'Historial Literario', sub: 'Registro completo de todos tus préstamos y devoluciones' }
+      };
+      const meta = pageMeta[tabName] || pageMeta.library;
+      const desktopTitle = document.getElementById('desktop-page-title');
+      const desktopSub = document.getElementById('desktop-page-subtitle');
+      if (desktopTitle) desktopTitle.textContent = meta.title;
+      if (desktopSub) desktopSub.textContent = meta.sub;
+
+      // Actualizar estilos de botones inferiores (móvil) y sidebar (escritorio)
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === tabName;
+        const isSidebarBtn = btn.closest('aside') !== null;
+
+        if (isSidebarBtn) {
+          btn.className = isActive
+            ? 'nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-terracotta/10 text-terracotta transition'
+            : 'nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-muted hover:bg-paper hover:text-espresso transition';
+        } else {
+          btn.classList.toggle('text-terracotta', isActive);
+          btn.classList.toggle('text-muted', !isActive);
+          btn.querySelector('span').classList.toggle('font-semibold', isActive);
+        }
+      });
+
+      // Mostrar/ocultar FAB móvil según pestaña
+      const fab = document.getElementById('fab-add-book');
+      fab.classList.toggle('hidden', tabName === 'map');
+
+      if (tabName === 'map') {
+        initOrRefreshMap();
+      } else if (tabName === 'contacts') {
+        renderContacts();
+      } else if (tabName === 'history') {
+        renderHistory();
+      } else {
+        renderLibrary();
+      }
+    }
+
+    // ==================== GENERADOR DE PORTADA SVG LITERARIA ====================
+    function createBookCoverHTML(book) {
+      const color = book.coverColor || '#C85A32';
+      const initials = book.title.slice(0, 2).toUpperCase();
+      return `
+        <div class="w-14 h-20 rounded-xl shrink-0 shadow-sm relative overflow-hidden flex flex-col justify-between p-2 text-white select-none" style="background: linear-gradient(135deg, ${color} 0%, #2C221E 140%);">
+          <div class="w-full h-0.5 bg-white/30 rounded"></div>
+          <div class="font-serif font-bold text-xs leading-tight line-clamp-2 drop-shadow-xs">${book.title}</div>
+          <div class="text-[8px] uppercase tracking-wider text-white/75 truncate">${initials} • ${book.genre || 'Libro'}</div>
+          <!-- Efecto lomo izquierdo -->
+          <div class="absolute inset-y-0 left-0 w-1.5 bg-black/20"></div>
+        </div>
+      `;
+    }
+
+    // ==================== RENDER: BIBLIOTECA ====================
+    function setLibraryFilter(filter) {
+      libraryFilter = filter;
+      document.querySelectorAll('.filter-pill').forEach(btn => {
+        const active = btn.dataset.filter === filter;
+        btn.className = active
+          ? 'filter-pill px-3.5 py-1.5 rounded-full text-xs font-semibold bg-espresso text-white whitespace-nowrap transition'
+          : 'filter-pill px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-muted border border-sand whitespace-nowrap transition';
+      });
+      renderLibrary();
+    }
+
+    function renderLibrary() {
+      const container = document.getElementById('books-list');
+      const query = document.getElementById('library-search').value.toLowerCase().trim();
+
+      const filtered = appState.books.filter(book => {
+        if (libraryFilter !== 'all' && book.status !== libraryFilter) return false;
+        const contact = appState.contacts.find(c => c.id === book.contactId);
+        const contactName = contact ? contact.name.toLowerCase() : '';
+        return (
+          book.title.toLowerCase().includes(query) ||
+          book.author.toLowerCase().includes(query) ||
+          contactName.includes(query)
+        );
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-12 px-4 bg-white rounded-3xl border border-sand">
+            <p class="font-serif font-bold text-base text-espresso mb-1">No encontramos libros acá</p>
+            <p class="text-xs text-muted mb-4">Probá cambiando el filtro o agregá un nuevo libro a tu estante.</p>
+            <button onclick="openAddBookModal()" class="px-4 py-2 rounded-xl bg-terracotta text-white text-xs font-semibold">+ Agregar libro</button>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map(book => {
+        const contact = appState.contacts.find(c => c.id === book.contactId);
+        const daysDiff = getDaysDiff(book.dueDate);
+
+        let statusBadge = '';
+        let actionButtons = '';
+
+        if (book.status === 'available') {
+          statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sageLight text-sage">● Disponible</span>`;
+          actionButtons = `
+            <button onclick="openLendModal('${book.id}')" class="px-3 py-1.5 rounded-xl bg-terracotta hover:bg-terracottaDark text-white text-xs font-semibold transition">
+              Prestar libro
+            </button>
+          `;
+        } else if (book.status === 'lent') {
+          const isOverdue = daysDiff < 0;
+          const isToday = daysDiff === 0;
+          const dueText = isOverdue
+            ? `Vencido hace ${Math.abs(daysDiff)}d`
+            : isToday
+              ? 'Vence HOY'
+              : `Vence en ${daysDiff}d`;
+
+          const badgeStyle = (isOverdue || isToday)
+            ? 'bg-amberLight text-amberWarn border border-amberWarn/30'
+            : 'bg-terracotta/10 text-terracotta';
+
+          statusBadge = `
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${badgeStyle}">
+              ↗ Prestado a ${contact ? contact.name.split(' ')[0] : 'Amigo'} • ${dueText}
+            </span>
+          `;
+          actionButtons = `
+            <div class="flex items-center gap-1.5">
+              <button onclick="focusBookOnMap('${book.id}')" title="Ver zona en mapa" class="p-1.5 rounded-xl bg-sand hover:bg-[#E5DCD0] text-espresso transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+              </button>
+              <button onclick="markBookReturned('${book.id}')" class="px-2.5 py-1.5 rounded-xl bg-sageLight hover:bg-sage hover:text-white text-sage text-xs font-semibold transition">
+                ✓ Ya volvió
+              </button>
+            </div>
+          `;
+        } else if (book.status === 'borrowed') {
+          const dueText = daysDiff < 0 ? `Vencido (${Math.abs(daysDiff)}d)` : daysDiff === 0 ? 'Devolver HOY' : `Devolver en ${daysDiff}d`;
+          statusBadge = `
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amberLight text-amberWarn">
+              ↙ De ${contact ? contact.name.split(' ')[0] : 'Amigo'} • ${dueText}
+            </span>
+          `;
+          actionButtons = `
+            <div class="flex items-center gap-1.5">
+              <button onclick="focusBookOnMap('${book.id}')" title="Ver en mapa" class="p-1.5 rounded-xl bg-sand text-espresso">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/></svg>
+              </button>
+              <button onclick="markBookReturned('${book.id}')" class="px-2.5 py-1.5 rounded-xl bg-espresso text-white text-xs font-semibold transition">
+                Devolver
+              </button>
+            </div>
+          `;
+        }
+
+        return `
+          <article class="bg-white p-3.5 rounded-2xl border border-sand shadow-2xs flex gap-3.5 items-center transition hover:border-terracotta/40">
+            ${createBookCoverHTML(book)}
+            <div class="flex-1 min-w-0">
+              <div class="mb-1">${statusBadge}</div>
+              <h3 class="font-serif font-bold text-base text-espresso truncate">${book.title}</h3>
+              <p class="text-xs text-muted truncate mb-2.5">${book.author}</p>
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] text-muted">${book.dueDate ? 'Límite: ' + formatFriendlyDate(book.dueDate) : 'En tu estante'}</span>
+                ${actionButtons}
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    // ==================== RENDER: MAPA LEAFLET (RADIO 300M AIRBNB) ====================
+    function initOrRefreshMap() {
+      setTimeout(() => {
+        if (!leafletMap) {
+          leafletMap = L.map('leaflet-map', {
+            zoomControl: false
+          }).setView(DEFAULT_CENTER, 13);
+
+          L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; OpenStreetMap &copy; CARTO',
+            maxZoom: 18
+          }).addTo(leafletMap);
+        } else {
+          leafletMap.invalidateSize();
+        }
+        renderMapMarkers();
+      }, 80);
+    }
+
+    function renderMapMarkers() {
+      if (!leafletMap) return;
+      mapLayers.forEach(layer => leafletMap.removeLayer(layer));
+      mapLayers = [];
+
+      const activeLoans = appState.books.filter(b => (b.status === 'lent' || b.status === 'borrowed') && b.lat && b.lng);
+      const carousel = document.getElementById('map-cards-carousel');
+
+      if (activeLoans.length === 0) {
+        carousel.innerHTML = `
+          <div class="bg-white/95 backdrop-blur-xs p-3 rounded-2xl border border-sand shadow-md w-full text-center">
+            <p class="text-xs font-semibold text-espresso">No hay libros prestados con ubicación activa</p>
+            <p class="text-[11px] text-muted">Cuando prestes un libro, verás aquí su zona de 300m.</p>
+          </div>
+        `;
+        return;
+      }
+
+      carousel.innerHTML = activeLoans.map(book => {
+        const contact = appState.contacts.find(c => c.id === book.contactId);
+        const isLent = book.status === 'lent';
+        const color = isLent ? '#C85A32' : '#3B6E5C';
+
+        // Círculo de privacidad de 300 metros estilo Airbnb
+        const circle = L.circle([book.lat, book.lng], {
+          color: color,
+          fillColor: color,
+          fillOpacity: 0.22,
+          weight: 2,
+          radius: 300 // 300 metros de radio aproximado
+        }).addTo(leafletMap);
+
+        // Ícono central estilizado
+        const customIcon = L.divIcon({
+          className: 'custom-book-pin',
+          html: `<div style="background:${color}; color:white; width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:3px solid white; box-shadow:0 4px 12px rgba(0,0,0,0.25); font-size:15px;">📖</div>`,
+          iconSize: [34, 34],
+          iconAnchor: [17, 17]
+        });
+
+        const marker = L.marker([book.lat, book.lng], { icon: customIcon }).addTo(leafletMap);
+
+        const waMsg = encodeURIComponent(`Hola ${contact ? contact.name.split(' ')[0] : ''}! Te escribo desde Lend me a book por "${book.title}" 📚`);
+        const popupHTML = `
+          <div class="min-w-[190px]">
+            <span style="font-size:10px; font-weight:700; color:${color}; text-transform:uppercase;">
+              ${isLent ? 'Lo tiene ' + (contact?.name || 'Amigo') : 'Te lo prestó ' + (contact?.name || 'Amigo')}
+            </span>
+            <h4 style="font-family:'Lora',serif; font-weight:700; font-size:14px; color:#2C221E; margin:2px 0;">${book.title}</h4>
+            <p style="font-size:11px; color:#7A6C65; margin-bottom:6px;">📍 Zona ${book.zoneName || 'GPS'} (Radio 300m)</p>
+            ${contact ? `<a href="https://wa.me/${contact.phone}?text=${waMsg}" target="_blank" style="display:block; text-align:center; background:#25D366; color:white; font-weight:600; font-size:11px; padding:6px 10px; border-radius:10px; text-decoration:none;">💬 Recordar por WhatsApp</a>` : ''}
+          </div>
+        `;
+
+        marker.bindPopup(popupHTML);
+        circle.bindPopup(popupHTML);
+        mapLayers.push(circle, marker);
+
+        return `
+          <div onclick="flyToBook(${book.lat}, ${book.lng})" class="bg-white/95 backdrop-blur-xs p-3 rounded-2xl border border-sand shadow-md min-w-[225px] lg:min-w-0 lg:w-full shrink-0 cursor-pointer hover:border-terracotta transition">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${isLent ? 'bg-terracotta/10 text-terracotta' : 'bg-sageLight text-sage'}">
+                ${isLent ? 'Prestado' : 'Recibido'}
+              </span>
+              <span class="text-[10px] text-muted">Radio 300m</span>
+            </div>
+            <p class="font-serif font-bold text-xs text-espresso truncate">${book.title}</p>
+            <p class="text-[11px] text-muted truncate">👤 ${contact ? contact.name : 'Amigo'} • ${book.zoneName || 'Ubicación GPS'}</p>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function flyToBook(lat, lng) {
+      if (leafletMap) {
+        leafletMap.flyTo([lat, lng], 15, { duration: 0.8 });
+      }
+    }
+
+    function focusBookOnMap(bookId) {
+      const book = appState.books.find(b => b.id === bookId);
+      switchTab('map');
+      if (book && book.lat && book.lng) {
+        setTimeout(() => flyToBook(book.lat, book.lng), 250);
+      }
+    }
+
+    function locateUserGPS() {
+      if (!navigator.geolocation) {
+        showToast('Tu navegador no soporta geolocalización GPS');
+        return;
+      }
+      showToast('📡 Obteniendo ubicación GPS...');
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          const { latitude, longitude } = pos.coords;
+          if (leafletMap) {
+            leafletMap.flyTo([latitude, longitude], 15);
+            const userCircle = L.circle([latitude, longitude], {
+              color: '#2C221E',
+              fillColor: '#2C221E',
+              fillOpacity: 0.15,
+              radius: 300
+            }).addTo(leafletMap).bindPopup('📍 Tu ubicación actual (Radio 300m)').openPopup();
+            mapLayers.push(userCircle);
+          }
+          showToast('📍 Mapa centrado en tu GPS');
+        },
+        () => {
+          showToast('⚠️ No se pudo acceder al GPS (usando ubicación demo)');
+        }
+      );
+    }
+
+    // ==================== RENDER: CONTACTOS Y FAVORITOS ====================
+    function setContactFilter(filter) {
+      contactFilter = filter;
+      document.getElementById('btn-contact-fav').className = filter === 'favorites'
+        ? 'flex-1 py-2 rounded-xl text-xs font-semibold bg-espresso text-white transition'
+        : 'flex-1 py-2 rounded-xl text-xs font-semibold bg-white text-muted border border-sand transition';
+      document.getElementById('btn-contact-all').className = filter === 'all'
+        ? 'flex-1 py-2 rounded-xl text-xs font-semibold bg-espresso text-white transition'
+        : 'flex-1 py-2 rounded-xl text-xs font-semibold bg-white text-muted border border-sand transition';
+      renderContacts();
+    }
+
+    function renderContacts() {
+      const container = document.getElementById('contacts-list');
+      const list = contactFilter === 'favorites'
+        ? appState.contacts.filter(c => c.favorite)
+        : appState.contacts;
+
+      if (list.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-10 px-4 bg-white rounded-2xl border border-sand">
+            <p class="text-xs text-muted">Todavía no marcaste contactos como favoritos ★</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = list.map(c => {
+        const activeBooksCount = appState.books.filter(b => b.contactId === c.id && b.status !== 'available').length;
+        return `
+          <div class="bg-white p-3.5 rounded-2xl border border-sand flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-full text-white font-bold text-sm flex items-center justify-center shrink-0" style="background:${c.avatarColor || '#C85A32'}">
+                ${c.name.charAt(0)}
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <h4 class="font-bold text-sm text-espresso truncate">${c.name}</h4>
+                  ${c.hasAccount
+                    ? `<span class="px-1.5 py-0.5 rounded bg-sageLight text-sage text-[10px] font-bold shrink-0">App ✓</span>`
+                    : `<span class="px-1.5 py-0.5 rounded bg-sand text-muted text-[10px] font-semibold shrink-0">Invitar</span>`
+                  }
+                </div>
+                <p class="text-[11px] text-muted truncate">
+                  ${activeBooksCount > 0 ? `Tiene ${activeBooksCount} libro(s) en movimiento` : 'Sin préstamos activos'}
+                </p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="toggleFavorite('${c.id}')" class="p-2 rounded-xl hover:bg-sand transition text-base" title="Favorito">
+                ${c.favorite ? '⭐' : '☆'}
+              </button>
+              <button onclick="openLendModalForContact('${c.id}')" class="px-3 py-1.5 rounded-xl bg-terracotta/10 hover:bg-terracotta text-terracotta hover:text-white text-xs font-semibold transition">
+                Prestar
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleFavorite(contactId) {
+      const contact = appState.contacts.find(c => c.id === contactId);
+      if (contact) {
+        contact.favorite = !contact.favorite;
+        saveState();
+        renderContacts();
+        showToast(contact.favorite ? `⭐ ${contact.name} agregado a favoritos` : `Quitado de favoritos`);
+      }
+    }
+
+    // Importar de agenda (Web Contact Picker API o Simulador interactivo)
+    async function importFromPhoneContacts() {
+      if ('contacts' in navigator && 'ContactsManager' in window) {
+        try {
+          const props = ['name', 'tel'];
+          const selected = await navigator.contacts.select(props, { multiple: true });
+          if (selected && selected.length > 0) {
+            selected.forEach(item => {
+              const name = item.name?.[0] || 'Contacto';
+              const phone = (item.tel?.[0] || '5491100000000').replace(/\D/g, '');
+              if (!appState.contacts.some(c => c.name === name)) {
+                appState.contacts.push({
+                  id: 'c_' + Date.now() + Math.random(),
+                  name,
+                  phone,
+                  favorite: true,
+                  hasAccount: true,
+                  avatarColor: '#3B6E5C'
+                });
+              }
+            });
+            saveState();
+            renderContacts();
+            showToast(`✅ ${selected.length} contacto(s) importados`);
+            return;
+          }
+        } catch (err) {
+          console.log('Fallback a selector simulado:', err);
+        }
+      }
+
+      // Modal con agenda simulada del celular para demo en desktop/iOS
+      document.getElementById('contact-modal-title').textContent = 'Agenda del celular';
+      document.getElementById('contact-modal-body').innerHTML = `
+        <p class="text-xs text-muted mb-3">Seleccioná contactos de tu teléfono para sumarlos a tus favoritos de <strong>Lend me a book</strong>:</p>
+        <div class="space-y-2 mb-4">
+          ${SIMULATED_PHONE_CONTACTS.map((sc, idx) => {
+            const alreadyAdded = appState.contacts.some(c => c.name === sc.name);
+            return `
+              <div class="p-3 rounded-2xl bg-white border border-sand flex items-center justify-between">
+                <div>
+                  <p class="text-xs font-bold text-espresso">${sc.name}</p>
+                  <p class="text-[11px] text-muted">${sc.hasAccount ? '✓ Ya usa Lend me a book' : 'Se enviará invitación al prestar'}</p>
+                </div>
+                <button ${alreadyAdded ? 'disabled' : ''} onclick="addSimulatedContact(${idx})" class="px-3 py-1.5 rounded-xl text-xs font-semibold ${alreadyAdded ? 'bg-sand text-muted' : 'bg-terracotta text-white'}">
+                  ${alreadyAdded ? 'Agregado' : '+ Importar'}
+                </button>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+      document.getElementById('modal-contact').classList.remove('hidden');
+    }
+
+    function addSimulatedContact(idx) {
+      const sc = SIMULATED_PHONE_CONTACTS[idx];
+      appState.contacts.push({
+        id: 'c_' + Date.now(),
+        name: sc.name,
+        phone: sc.phone,
+        favorite: true,
+        hasAccount: sc.hasAccount,
+        avatarColor: '#C85A32'
+      });
+      saveState();
+      renderContacts();
+      importFromPhoneContacts(); // Refresca lista del modal
+      showToast(`⭐ ${sc.name} importado a Favoritos`);
+    }
+
+    function openAddContactModal() {
+      document.getElementById('contact-modal-title').textContent = 'Nuevo amigo lector';
+      document.getElementById('contact-modal-body').innerHTML = `
+        <form onsubmit="handleSaveNewContact(event)" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-espresso mb-1">Nombre y apellido *</label>
+            <input type="text" id="new-contact-name" required placeholder="Ej: Laura Méndez" class="w-full px-3.5 py-2.5 bg-white border border-sand rounded-xl text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-espresso mb-1">Teléfono / WhatsApp *</label>
+            <input type="tel" id="new-contact-phone" required placeholder="Ej: 5491155443322" class="w-full px-3.5 py-2.5 bg-white border border-sand rounded-xl text-sm" />
+          </div>
+          <label class="flex items-center gap-2 text-xs font-medium text-espresso cursor-pointer">
+            <input type="checkbox" id="new-contact-fav" checked class="accent-terracotta w-4 h-4" />
+            Marcar como Favorito ★
+          </label>
+          <button type="submit" class="w-full py-3 rounded-2xl bg-terracotta text-white font-bold text-sm">Guardar contacto</button>
+        </form>
+      `;
+      document.getElementById('modal-contact').classList.remove('hidden');
+    }
+
+    function handleSaveNewContact(e) {
+      e.preventDefault();
+      const name = document.getElementById('new-contact-name').value.trim();
+      const phone = document.getElementById('new-contact-phone').value.replace(/\D/g, '') || '5491100000000';
+      const favorite = document.getElementById('new-contact-fav').checked;
+
+      appState.contacts.unshift({
+        id: 'c_' + Date.now(),
+        name,
+        phone,
+        favorite,
+        hasAccount: false,
+        avatarColor: '#3B6E5C'
+      });
+      saveState();
+      renderContacts();
+      closeModal('modal-contact');
+      showToast(`👤 ${name} agregado a tus contactos`);
+    }
+
+    // ==================== RENDER: HISTORIAL ====================
+    function renderHistory() {
+      const totalBooks = appState.books.length;
+      const totalMovements = appState.history.length;
+      const returnedCount = appState.history.filter(h => h.type === 'returned').length;
+
+      document.getElementById('history-stats').innerHTML = `
+        <div class="bg-white p-3 rounded-2xl border border-sand text-center">
+          <p class="font-serif font-bold text-xl text-espresso">${totalBooks}</p>
+          <p class="text-[11px] text-muted">Mis libros</p>
+        </div>
+        <div class="bg-white p-3 rounded-2xl border border-sand text-center">
+          <p class="font-serif font-bold text-xl text-terracotta">${totalMovements}</p>
+          <p class="text-[11px] text-muted">Movimientos</p>
+        </div>
+        <div class="bg-white p-3 rounded-2xl border border-sand text-center">
+          <p class="font-serif font-bold text-xl text-sage">${returnedCount}</p>
+          <p class="text-[11px] text-muted">Devueltos</p>
+        </div>
+      `;
+
+      const icons = {
+        lent: { badge: '↗ Prestaste', color: 'bg-terracotta' },
+        borrowed: { badge: '↙ Te prestaron', color: 'bg-amberWarn' },
+        returned: { badge: '✓ Devuelto', color: 'bg-sage' },
+        added: { badge: '+ Nuevo libro', color: 'bg-espresso' }
+      };
+
+      document.getElementById('history-timeline').innerHTML = appState.history.map(item => {
+        const meta = icons[item.type] || icons.added;
+        return `
+          <div class="relative">
+            <span class="w-3 h-3 rounded-full ${meta.color} ring-4 ring-paper absolute -left-[23px] top-1.5"></span>
+            <div class="bg-white p-3 rounded-2xl border border-sand">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-[11px] font-bold text-espresso">${meta.badge}</span>
+                <span class="text-[10px] text-muted">${formatFriendlyDate(item.date)}</span>
+              </div>
+              <p class="font-serif font-bold text-sm text-espresso">${item.bookTitle}</p>
+              <p class="text-xs text-muted">${item.contactName ? 'Con ' + item.contactName + ' • ' : ''}${item.note}</p>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==================== FLUJOS DE AGREGAR Y PRESTAR LIBROS ====================
+    function openAddBookModal() {
+      document.getElementById('form-add-book').reset();
+      toggleBorrowedFields();
+      switchAddMode('isbn');
+
+      // Llenar selector de contactos por si elige "Me lo prestaron"
+      const select = document.getElementById('borrowed-from-contact');
+      select.innerHTML = appState.contacts.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+      document.getElementById('borrowed-due-date').value = getRelativeDate(15);
+
+      document.getElementById('modal-add-book').classList.remove('hidden');
+    }
+
+    function switchAddMode(mode) {
+      const isIsbn = mode === 'isbn';
+      document.getElementById('section-isbn').classList.toggle('hidden', !isIsbn);
+      document.getElementById('tab-add-isbn').className = isIsbn
+        ? 'py-2 rounded-xl text-xs font-bold bg-white text-espresso shadow-2xs transition flex items-center justify-center gap-1.5'
+        : 'py-2 rounded-xl text-xs font-semibold text-muted transition flex items-center justify-center gap-1.5';
+      document.getElementById('tab-add-manual').className = !isIsbn
+        ? 'py-2 rounded-xl text-xs font-bold bg-white text-espresso shadow-2xs transition'
+        : 'py-2 rounded-xl text-xs font-semibold text-muted transition';
+    }
+
+    async function lookupISBN(rawIsbn) {
+      const isbn = (rawIsbn || '').replace(/[^0-9X]/gi, '');
+      if (!isbn) {
+        showToast('Ingresá un código ISBN válido');
+        return;
+      }
+      document.getElementById('isbn-input').value = isbn;
+      const btn = document.getElementById('btn-isbn-search');
+      btn.textContent = 'Buscando...';
+
+      // 1. Revisar catálogo local rápido
+      if (MOCK_ISBN_DB[isbn]) {
+        const found = MOCK_ISBN_DB[isbn];
+        document.getElementById('book-title').value = found.title;
+        document.getElementById('book-author').value = found.author;
+        document.getElementById('book-genre').value = found.genre;
+        btn.textContent = 'Buscar';
+        showToast(`📖 Encontrado: "${found.title}"`);
+        return;
+      }
+
+      // 2. Intentar consulta real a OpenLibrary API
+      try {
+        const res = await fetch(`https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&format=json&jscmd=data`);
+        const data = await res.json();
+        const key = `ISBN:${isbn}`;
+        if (data[key]) {
+          document.getElementById('book-title').value = data[key].title || '';
+          document.getElementById('book-author').value = data[key].authors?.[0]?.name || 'Autor desconocido';
+          showToast(`📖 Datos cargados desde OpenLibrary`);
+        } else {
+          showToast('No encontrado en catálogo, podés completarlo a mano');
+        }
+      } catch (err) {
+        showToast('Sin conexión a API externa, completá los datos abajo');
+      } finally {
+        btn.textContent = 'Buscar';
+      }
+    }
+
+    function toggleBorrowedFields() {
+      const ownership = document.querySelector('input[name="ownership"]:checked').value;
+      document.getElementById('borrowed-extra-fields').classList.toggle('hidden', ownership !== 'borrowed');
+    }
+
+    function handleSaveBook(e) {
+      e.preventDefault();
+      const title = document.getElementById('book-title').value.trim();
+      const author = document.getElementById('book-author').value.trim();
+      const genre = document.getElementById('book-genre').value;
+      const ownership = document.querySelector('input[name="ownership"]:checked').value;
+
+      const palette = ['#C85A32', '#3B6E5C', '#2E4A62', '#7A4968', '#B57C38'];
+      const coverColor = palette[Math.floor(Math.random() * palette.length)];
+
+      const isBorrowed = ownership === 'borrowed';
+      const contactId = isBorrowed ? document.getElementById('borrowed-from-contact').value : null;
+      const dueDate = isBorrowed ? document.getElementById('borrowed-due-date').value : null;
+
+      const newBook = {
+        id: 'b_' + Date.now(),
+        title,
+        author,
+        genre,
+        coverColor,
+        status: isBorrowed ? 'borrowed' : 'available',
+        contactId,
+        dueDate,
+        lat: isBorrowed ? DEFAULT_CENTER[0] + (Math.random() - 0.5) * 0.02 : null,
+        lng: isBorrowed ? DEFAULT_CENTER[1] + (Math.random() - 0.5) * 0.02 : null,
+        zoneName: isBorrowed ? 'Barrio Norte' : null
+      };
+
+      appState.books.unshift(newBook);
+      const contact = appState.contacts.find(c => c.id === contactId);
+
+      appState.history.unshift({
+        id: 'h_' + Date.now(),
+        type: isBorrowed ? 'borrowed' : 'added',
+        bookTitle: title,
+        contactName: contact ? contact.name : null,
+        date: getRelativeDate(0),
+        note: isBorrowed ? `Devolver antes del ${formatFriendlyDate(dueDate)}` : 'Agregado a tu biblioteca personal'
+      });
+
+      saveState();
+      renderLibrary();
+      closeModal('modal-add-book');
+      showToast(`📚 "${title}" guardado en tu biblioteca`);
+    }
+
+    // Modal Prestar Libro
+    function openLendModal(bookId) {
+      const book = appState.books.find(b => b.id === bookId);
+      if (!book) return;
+
+      document.getElementById('lend-book-id').value = book.id;
+      document.getElementById('lend-book-preview').innerHTML = `
+        ${createBookCoverHTML(book)}
+        <div>
+          <p class="font-serif font-bold text-sm text-espresso">${book.title}</p>
+          <p class="text-xs text-muted">${book.author}</p>
+        </div>
+      `;
+
+      // Ordenar favoritos primero
+      const sortedContacts = [...appState.contacts].sort((a, b) => (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0));
+      const select = document.getElementById('lend-contact-select');
+      select.innerHTML = sortedContacts.map(c =>
+        `<option value="${c.id}">${c.favorite ? '★ ' : ''}${c.name} ${c.hasAccount ? '(Tiene cuenta)' : '(Invitar)'}</option>`
+      ).join('');
+
+      updateLendAccountNotice();
+      select.onchange = updateLendAccountNotice;
+      setLoanDays(15);
+
+      document.getElementById('modal-lend-book').classList.remove('hidden');
+    }
+
+    function openLendModalForContact(contactId) {
+      const availableBook = appState.books.find(b => b.status === 'available');
+      if (!availableBook) {
+        showToast('No tenés libros disponibles para prestar en este momento');
+        return;
+      }
+      openLendModal(availableBook.id);
+      document.getElementById('lend-contact-select').value = contactId;
+      updateLendAccountNotice();
+    }
+
+    function updateLendAccountNotice() {
+      const contactId = document.getElementById('lend-contact-select').value;
+      const contact = appState.contacts.find(c => c.id === contactId);
+      const notice = document.getElementById('lend-account-notice');
+      if (!contact) return;
+
+      notice.innerHTML = contact.hasAccount
+        ? `✓ ${contact.name.split(' ')[0]} recibirá la notificación en su cuenta de Lend me a book.`
+        : `📲 ${contact.name.split(' ')[0]} aún no tiene cuenta: se enviará invitación para crearla y confirmar.`;
+    }
+
+    function setLoanDays(days) {
+      document.getElementById('lend-due-date').value = getRelativeDate(days);
+      document.querySelectorAll('.loan-day-btn').forEach(btn => {
+        const active = btn.textContent.includes(days);
+        btn.className = active
+          ? 'loan-day-btn py-2 rounded-xl bg-terracotta text-white text-xs font-semibold transition'
+          : 'loan-day-btn py-2 rounded-xl bg-white border border-sand text-xs font-semibold hover:border-terracotta transition';
+      });
+    }
+
+    function handleConfirmLend(e) {
+      e.preventDefault();
+      const bookId = document.getElementById('lend-book-id').value;
+      const contactId = document.getElementById('lend-contact-select').value;
+      const dueDate = document.getElementById('lend-due-date').value;
+      const captureGps = document.getElementById('lend-capture-gps').checked;
+
+      const book = appState.books.find(b => b.id === bookId);
+      const contact = appState.contacts.find(c => c.id === contactId);
+      if (!book || !contact) return;
+
+      book.status = 'lent';
+      book.contactId = contactId;
+      book.dueDate = dueDate;
+
+      if (captureGps) {
+        // Asignar coordenadas aproximadas cercanas para visualización en mapa
+        book.lat = DEFAULT_CENTER[0] + (Math.random() - 0.5) * 0.025;
+        book.lng = DEFAULT_CENTER[1] + (Math.random() - 0.5) * 0.025;
+        book.zoneName = 'Zona entregada (GPS)';
+      }
+
+      appState.history.unshift({
+        id: 'h_' + Date.now(),
+        type: 'lent',
+        bookTitle: book.title,
+        contactName: contact.name,
+        date: getRelativeDate(0),
+        note: `Devolución pactada: ${formatFriendlyDate(dueDate)}`
+      });
+
+      saveState();
+      renderLibrary();
+      closeModal('modal-lend-book');
+      showToast(`🤝 Prestaste "${book.title}" a ${contact.name.split(' ')[0]}`);
+    }
+
+    function markBookReturned(bookId) {
+      const book = appState.books.find(b => b.id === bookId);
+      if (!book) return;
+      const contact = appState.contacts.find(c => c.id === book.contactId);
+      const wasBorrowed = book.status === 'borrowed';
+
+      appState.history.unshift({
+        id: 'h_' + Date.now(),
+        type: 'returned',
+        bookTitle: book.title,
+        contactName: contact ? contact.name : null,
+        date: getRelativeDate(0),
+        note: wasBorrowed ? 'Lo devolviste a su dueño' : 'Volvió a tu biblioteca'
+      });
+
+      if (wasBorrowed) {
+        // Si era un libro ajeno que me prestaron, lo quitamos de disponibles propios
+        appState.books = appState.books.filter(b => b.id !== bookId);
+      } else {
+        book.status = 'available';
+        book.contactId = null;
+        book.dueDate = null;
+        book.lat = null;
+        book.lng = null;
+      }
+
+      saveState();
+      renderAll();
+      if (leafletMap) renderMapMarkers();
+      showToast(`✅ "${book.title}" marcado como devuelto`);
+    }
+
+    // ==================== NOTIFICACIONES Y RECORDATORIOS WHATSAPP ====================
+    function toggleNotificationsModal() {
+      renderNotifications();
+      document.getElementById('modal-notifications').classList.remove('hidden');
+    }
+
+    function renderNotifications() {
+      const container = document.getElementById('notifications-list');
+      const activeLoans = appState.books.filter(b => b.status === 'lent' || b.status === 'borrowed');
+
+      if (activeLoans.length === 0) {
+        container.innerHTML = `<p class="text-xs text-muted text-center py-6">No tenés recordatorios pendientes 🎉</p>`;
+        return;
+      }
+
+      container.innerHTML = activeLoans.map(book => {
+        const contact = appState.contacts.find(c => c.id === book.contactId);
+        const days = getDaysDiff(book.dueDate);
+        const isLent = book.status === 'lent';
+
+        let urgencyLabel = '';
+        if (days < 0) urgencyLabel = `⚠️ Vencido hace ${Math.abs(days)} día(s)`;
+        else if (days === 0) urgencyLabel = `🔔 Vence HOY`;
+        else urgencyLabel = `⏳ Vence en ${days} día(s)`;
+
+        const firstName = contact ? contact.name.split(' ')[0] : 'Amigo';
+        const messageText = isLent
+          ? `Hola ${firstName}! 👋 Te mando un recordatorio amigable desde *Lend me a book* por mi libro *"${book.title}"* (fecha: ${formatFriendlyDate(book.dueDate)}). Cuando puedas coordinamos para devolverlo! 📚`
+          : `Hola ${firstName}! 👋 Te escribo desde *Lend me a book* para coordinar la devolución de tu libro *"${book.title}"*. ¡Gracias por prestármelo! 📚`;
+
+        const waUrl = `https://wa.me/${contact ? contact.phone : ''}?text=${encodeURIComponent(messageText)}`;
+
+        return `
+          <div class="p-3.5 rounded-2xl bg-white border border-sand">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[11px] font-bold ${days <= 0 ? 'text-terracotta' : 'text-amberWarn'}">${urgencyLabel}</span>
+              <span class="text-[10px] text-muted">${formatFriendlyDate(book.dueDate)}</span>
+            </div>
+            <p class="text-xs text-espresso mb-2.5">
+              ${isLent
+                ? `Le prestaste <strong>"${book.title}"</strong> a <strong>${contact?.name || 'Amigo'}</strong>.`
+                : `Tenés que devolver <strong>"${book.title}"</strong> a <strong>${contact?.name || 'Amigo'}</strong>.`
+              }
+            </p>
+            <div class="flex items-center gap-2">
+              <a href="${waUrl}" target="_blank" class="flex-1 py-2 px-3 rounded-xl bg-[#25D366] hover:opacity-95 text-white text-xs font-bold text-center transition">
+                💬 Recordar por WhatsApp
+              </a>
+              <button onclick="markBookReturned('${book.id}'); renderNotifications();" class="py-2 px-3 rounded-xl bg-sand hover:bg-sage hover:text-white text-espresso text-xs font-semibold transition">
+                ✓ Devuelto
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==================== CUENTA Y SIMULACIÓN DE RECEPTOR ====================
+    function openAccountModal() {
+      document.getElementById('modal-account').classList.remove('hidden');
+    }
+
+    function simulateRecipientAccept() {
+      closeModal('modal-account');
+      showToast('📍 Lucas confirmó recepción y actualizó su zona GPS (300m)');
+      switchTab('map');
+    }
+
+    // ==================== UTILIDADES UI ====================
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function updateHeaderAndBadges() {
+      const myBooksCount = appState.books.filter(b => b.status !== 'borrowed').length;
+      const lentCount = appState.books.filter(b => b.status === 'lent').length;
+      const availableCount = appState.books.filter(b => b.status === 'available').length;
+
+      document.getElementById('header-subtitle').textContent = `Hola, ${appState.user.name} • ${myBooksCount} libros`;
+
+      // Actualizar resumen rápido en el sidebar de escritorio
+      const sidebarStats = document.getElementById('sidebar-quick-stats');
+      if (sidebarStats) {
+        sidebarStats.innerHTML = `
+          <p class="text-[11px] font-bold uppercase tracking-wider text-muted mb-2">Tu estante hoy</p>
+          <div class="grid grid-cols-2 gap-2 text-center">
+            <div class="bg-white p-2 rounded-xl border border-sand">
+              <p class="font-serif font-bold text-base text-sage">${availableCount}</p>
+              <p class="text-[10px] text-muted">Disponibles</p>
+            </div>
+            <div class="bg-white p-2 rounded-xl border border-sand">
+              <p class="font-serif font-bold text-base text-terracotta">${lentCount}</p>
+              <p class="text-[10px] text-muted">Prestados</p>
+            </div>
+          </div>
+        `;
+      }
+
+      const activeAlerts = appState.books.filter(b => b.status === 'lent' || b.status === 'borrowed').length;
+      const badge = document.getElementById('notif-badge');
+      badge.textContent = activeAlerts;
+      badge.classList.toggle('hidden', activeAlerts === 0);
+    }
+
+    let toastTimeout;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-message').textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 3000);
+    }
+
+    function renderAll() {
+      updateHeaderAndBadges();
+      renderLibrary();
+      renderContacts();
+      renderHistory();
+    }
+
+    // Inicialización al cargar
+    window.addEventListener('DOMContentLoaded', () => {
+      renderAll();
+    });
+  </script>
+</body>
+</html>

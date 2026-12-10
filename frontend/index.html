@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#faf6f0" />
+    <title>Lend me a book</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  </head>
+  <body>
+    <div id="auth-view" class="auth-shell">
+      <section class="auth-card">
+        <div class="brand">
+          <span class="brand-mark">L</span>
+          <div>
+            <p class="eyebrow">Tu biblioteca compartida</p>
+            <h1>Lend me a book</h1>
+          </div>
+        </div>
+        <div class="auth-tabs">
+          <button class="active" data-auth-tab="login">Ingresar</button>
+          <button data-auth-tab="register">Crear cuenta</button>
+        </div>
+        <form id="auth-form" class="stack">
+          <label id="name-field" class="hidden">Nombre
+            <input name="name" autocomplete="name" minlength="2" />
+          </label>
+          <label>Email
+            <input name="email" type="email" autocomplete="email" required />
+          </label>
+          <label id="phone-field" class="hidden">Teléfono
+            <input name="phone" inputmode="numeric" pattern="[0-9]{8,15}" autocomplete="tel" />
+          </label>
+          <label>Contraseña
+            <input name="password" type="password" autocomplete="current-password" minlength="8" required />
+          </label>
+          <button class="primary" type="submit">Ingresar</button>
+          <p id="auth-error" class="error" role="alert"></p>
+        </form>
+      </section>
+    </div>
+
+    <div id="app-view" class="app-shell hidden">
+      <aside class="sidebar">
+        <div class="brand compact">
+          <span class="brand-mark">L</span>
+          <div>
+            <p class="eyebrow">Tu biblioteca compartida</p>
+            <h1>Lend me a book</h1>
+          </div>
+        </div>
+        <button class="primary wide" data-action="open-book-modal">
+          <span aria-hidden="true">＋</span> Agregar libro
+        </button>
+        <nav>
+          <button class="nav-item active" data-view="library"><span class="nav-icon" aria-hidden="true">▤</span>Biblioteca</button>
+          <button class="nav-item" data-view="loans"><span class="nav-icon" aria-hidden="true">↗</span>Préstamos</button>
+          <button class="nav-item" data-view="map"><span class="nav-icon" aria-hidden="true">⌖</span>Mapa privado</button>
+          <button class="nav-item" data-view="contacts"><span class="nav-icon" aria-hidden="true">♙</span>Contactos</button>
+          <button class="nav-item" data-view="history"><span class="nav-icon" aria-hidden="true">◷</span>Historial</button>
+        </nav>
+        <div class="profile-card">
+          <div>
+            <strong id="profile-name"></strong>
+            <span id="profile-email"></span>
+          </div>
+          <button id="logout-button" class="text-button">Salir</button>
+        </div>
+      </aside>
+
+      <div class="main-column">
+        <header class="topbar">
+          <div class="mobile-brand">
+            <span class="brand-mark">L</span>
+            <strong>Lend me a book</strong>
+          </div>
+          <div>
+            <h2 id="page-title">Mi biblioteca</h2>
+            <p id="page-subtitle">Tus libros y préstamos</p>
+          </div>
+          <button id="notifications-button" class="icon-button" aria-label="Notificaciones">
+            <span class="notification-icon" aria-hidden="true">♢</span>
+            <span>Notificaciones</span>
+            <b id="notification-count">0</b>
+          </button>
+        </header>
+
+        <main>
+          <section id="view-library" class="view active">
+            <div class="toolbar">
+              <input id="book-search" type="search" placeholder="Buscar por título, autor o contacto" />
+              <div class="filter-row">
+                <button class="filter active" data-book-filter="all">Todos</button>
+                <button class="filter" data-book-filter="available">Disponibles</button>
+                <button class="filter" data-book-filter="lent">Prestados</button>
+                <button class="filter" data-book-filter="borrowed">Recibidos</button>
+              </div>
+            </div>
+            <div id="books-grid" class="card-grid"></div>
+          </section>
+
+          <section id="view-loans" class="view">
+            <div class="section-heading">
+              <div>
+                <h3>Préstamos</h3>
+                <p>Solicitudes pendientes, préstamos activos y devoluciones.</p>
+              </div>
+              <button class="primary" data-action="open-loan-modal"><span aria-hidden="true">＋</span> Nuevo préstamo</button>
+            </div>
+            <div id="loans-list" class="stack-list"></div>
+          </section>
+
+          <section id="view-map" class="view map-view">
+            <div class="map-info">
+              <div>
+                <h3>Radar de libros</h3>
+                <p>Solo se muestran círculos aproximados de 300 m.</p>
+              </div>
+              <button id="locate-button" class="secondary"><span aria-hidden="true">⌖</span> Usar mi ubicación</button>
+            </div>
+            <div id="map" class="map"></div>
+          </section>
+
+          <section id="view-contacts" class="view">
+            <div class="section-heading">
+              <div>
+                <h3>Mis contactos</h3>
+                <p>Sin solicitudes de amistad. Se vinculan automáticamente si usan la app.</p>
+              </div>
+              <div class="button-group">
+                <button class="secondary" data-action="open-contact-modal"><span aria-hidden="true">⌕</span> Importar / agregar</button>
+              </div>
+            </div>
+            <div id="contacts-grid" class="card-grid"></div>
+          </section>
+
+          <section id="view-history" class="view">
+            <div class="section-heading">
+              <div>
+                <h3>Historial literario</h3>
+                <p>Actividad registrada e inmutable.</p>
+              </div>
+            </div>
+            <div id="history-list" class="timeline"></div>
+          </section>
+        </main>
+
+        <nav class="bottom-nav">
+          <button class="active" data-view="library"><span aria-hidden="true">▤</span>Libros</button>
+          <button data-view="loans"><span aria-hidden="true">↗</span>Préstamos</button>
+          <button data-view="map"><span aria-hidden="true">⌖</span>Mapa</button>
+          <button data-view="contacts"><span aria-hidden="true">♙</span>Contactos</button>
+          <button data-view="history"><span aria-hidden="true">◷</span>Historial</button>
+        </nav>
+      </div>
+    </div>
+
+    <button class="mobile-add-button hidden" data-action="open-book-modal" aria-label="Agregar libro">
+      <span aria-hidden="true">＋</span>
+      <span>Agregar libro</span>
+    </button>
+
+    <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3 id="modal-title"></h3>
+          <button id="modal-close" class="icon-button" aria-label="Cerrar">×</button>
+        </div>
+        <div id="modal-body"></div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden" role="status"></div>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

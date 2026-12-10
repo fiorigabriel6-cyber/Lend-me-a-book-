@@ -1,0 +1,8 @@
+.env
+node_modules/
+npm-debug.log*
+coverage/
+frontend/dist/
+
+# Local Netlify folder
+.netlify
