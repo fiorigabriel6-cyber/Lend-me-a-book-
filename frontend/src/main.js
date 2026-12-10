@@ -161,9 +161,12 @@ function renderAll() {
   $('#profile-button-initial').textContent = state.user.name?.charAt(0)?.toUpperCase() || 'L';
   const unreadNotifications = state.notifications.filter(item => !item.read_at).length;
   $('#notification-count').textContent = unreadNotifications;
-  const activeLoans = state.loans.filter(loan => ['pending', 'active'].includes(loan.status)).length;
-  $('#loan-status-dot').classList.toggle('hidden', activeLoans === 0);
-  $('#loan-status-dot').title = activeLoans ? `${activeLoans} préstamo(s) activo(s)` : '';
+  const activeLoans = state.loans.filter(loan => loan.status === 'active').length;
+  const hasActiveLoans = activeLoans > 0;
+  $('#borrowed-status-dot').classList.toggle('hidden', !hasActiveLoans);
+  $('#footer-loan-status-dot').classList.toggle('hidden', !hasActiveLoans);
+  $('#borrowed-status-dot').title = hasActiveLoans ? `${activeLoans} préstamo(s) activo(s)` : '';
+  $('#footer-loan-status-dot').title = hasActiveLoans ? `${activeLoans} préstamo(s) activo(s)` : '';
   renderBooks();
   renderBorrowedSummary();
   renderContacts();
@@ -181,7 +184,7 @@ function openProfile() {
         <div><dt>Nombre</dt><dd>${escapeHtml(state.user.name)}</dd></div>
         <div><dt>Email</dt><dd>${escapeHtml(state.user.email)}</dd></div>
         <div><dt>Teléfono</dt><dd>${escapeHtml(state.user.phone || 'No informado')}</dd></div>
-        <div><dt>Versión</dt><dd>1.0.2</dd></div>
+        <div><dt>Versión</dt><dd>1.0.3</dd></div>
       </dl>
       <button id="profile-logout-button" class="secondary">Cerrar sesión</button>
     </div>
@@ -203,7 +206,7 @@ function renderBorrowedSummary() {
         <div class="borrowed-summary-cover" style="background:${escapeHtml(book.cover_color || '#C85A32')}">${escapeHtml(book.title.slice(0, 2).toUpperCase())}</div>
         <div>
           <strong>${escapeHtml(book.title)}</strong>
-          <span>Prestado por ${escapeHtml(contact?.name || 'un lector')}</span>
+          <span>Prestado por ${escapeHtml(book.lender_name || contact?.name || 'un lector')}</span>
         </div>
         <span class="borrowed-summary-date">${book.due_date ? `Devolver<br>${formatDate(book.due_date)}` : 'Sin fecha'}</span>
       </article>
@@ -216,14 +219,18 @@ function renderBooks() {
   const books = state.books.filter(book => {
     const matchesFilter = state.filter === 'all' || book.status === state.filter;
     const contact = state.contacts.find(item => item.id === book.current_contact_id);
-    return matchesFilter && [book.title, book.author, contact?.name || ''].some(value =>
+    return matchesFilter && [book.title, book.author, book.lender_name || contact?.name || ''].some(value =>
       value.toLowerCase().includes(query)
     );
   });
 
   $('#books-grid').innerHTML = books.length ? books.map(book => {
     const contact = state.contacts.find(item => item.id === book.current_contact_id);
-    const badge = book.status === 'available' ? 'Disponible' : book.status === 'lent' ? `Prestado a ${contact?.name || 'un lector'}` : `Recibido de ${contact?.name || 'un lector'}`;
+    const badge = book.status === 'available'
+      ? 'Disponible'
+      : book.status === 'lent'
+        ? `Prestado a ${contact?.name || 'un lector'}`
+        : `Recibido de ${book.lender_name || contact?.name || 'un lector'}`;
     const hasActiveLoan = state.loans.some(loan =>
       loan.book_id === book.id && ['pending', 'active'].includes(loan.status)
     );
@@ -281,7 +288,7 @@ function openBookDetails(id) {
           <div><dt>ISBN</dt><dd>${escapeHtml(book.isbn || 'No informado')}</dd></div>
           <div><dt>Género</dt><dd>${escapeHtml(book.genre || 'No informado')}</dd></div>
           <div><dt>Propiedad</dt><dd>${book.ownership === 'mine' ? 'Es mío' : 'Me lo prestaron'}</dd></div>
-          ${contact ? `<div><dt>${book.status === 'lent' ? 'Prestado a' : 'Recibido de'}</dt><dd>${escapeHtml(contact.name)}</dd></div>` : ''}
+          ${book.lender_name || contact ? `<div><dt>${book.status === 'lent' ? 'Prestado a' : 'Recibido de'}</dt><dd>${escapeHtml(book.lender_name || contact.name)}</dd></div>` : ''}
           ${book.due_date ? `<div><dt>Fecha límite</dt><dd>${formatDate(book.due_date)}</dd></div>` : ''}
           ${loan ? `<div><dt>Estado del préstamo</dt><dd>${escapeHtml(loan.status)}</dd></div>` : ''}
         </dl>

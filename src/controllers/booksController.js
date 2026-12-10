@@ -25,10 +25,26 @@ const createSchema = z.object({
 async function list(req, res, next) {
   try {
     const result = await pool.query(
-      `SELECT b.*, c.name AS contact_name, c.phone AS contact_phone
+      `SELECT b.*,
+              c.name AS contact_name,
+              c.phone AS contact_phone,
+              lender.name AS lender_name,
+              CASE WHEN b.owner_id <> $1 THEN 'borrowed' ELSE b.status END AS status,
+              CASE WHEN b.owner_id <> $1 THEN active_loan.due_date ELSE b.due_date END AS due_date,
+              CASE WHEN b.owner_id <> $1 THEN 'borrowed' ELSE b.ownership END AS ownership
        FROM books b
+       JOIN users lender ON lender.id = b.owner_id
        LEFT JOIN contacts c ON c.id = b.current_contact_id
-       WHERE b.owner_id = $1
+       LEFT JOIN LATERAL (
+         SELECT l.due_date
+         FROM loans l
+         JOIN contacts recipient ON recipient.id = l.borrower_contact_id
+         WHERE l.book_id = b.id
+           AND l.status = 'active'
+           AND recipient.linked_user_id = $1
+         LIMIT 1
+       ) active_loan ON TRUE
+       WHERE (b.owner_id = $1 OR active_loan.due_date IS NOT NULL)
          AND b.deleted_at IS NULL
        ORDER BY b.created_at DESC`,
       [req.user.id]

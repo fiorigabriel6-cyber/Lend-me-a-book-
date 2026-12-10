@@ -2,7 +2,7 @@
 
 Última actualización: 2026-12-10
 
-Versión actual: **1.0.2**
+Versión actual: **1.0.3**
 
 ## Resumen
 
@@ -34,6 +34,8 @@ El backend, el esquema PostgreSQL y el frontend responsive están implementados.
 - Perfil accesible desde móvil.
 - Resumen de libros recibidos en Inicio con prestador y fecha de devolución.
 - Indicador visual de préstamos activos.
+- Indicador de préstamos activos en Inicio y navegación inferior.
+- Los libros recibidos desaparecen de la biblioteca al registrar su devolución.
 - Inicial del usuario visible en el perfil móvil.
 - Identificación visible de la versión 1.0.1.
 - Normalización segura de fechas de préstamo para evitar valores inválidos.

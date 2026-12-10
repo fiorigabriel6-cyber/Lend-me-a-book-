@@ -90,7 +90,6 @@
               <span class="notification-icon" aria-hidden="true">♢</span>
               <span>Notificaciones</span>
               <b id="notification-count">0</b>
-              <i id="loan-status-dot" class="loan-status-dot hidden" aria-label="Hay préstamos activos"></i>
             </button>
           </div>
         </header>
@@ -101,7 +100,7 @@
               <div class="borrowed-summary-heading">
                 <div>
                   <p class="eyebrow">En tu lectura ahora</p>
-                  <h3 id="borrowed-summary-title">Libros que te prestaron</h3>
+                  <h3 id="borrowed-summary-title">Libros que te prestaron <i id="borrowed-status-dot" class="loan-status-dot inline-dot hidden" aria-label="Hay préstamos activos"></i></h3>
                 </div>
                 <button class="text-button" data-view="library" data-borrowed-only="true">Ver todos</button>
               </div>
@@ -167,7 +166,7 @@
 
         <nav class="bottom-nav">
           <button class="active" data-view="library"><span aria-hidden="true">▤</span>Libros</button>
-          <button data-view="loans"><span aria-hidden="true">↗</span>Préstamos</button>
+          <button data-view="loans" class="loan-nav-item"><span aria-hidden="true">↗</span>Préstamos<i id="footer-loan-status-dot" class="loan-status-dot footer-dot hidden" aria-label="Hay préstamos activos"></i></button>
           <button data-view="map"><span aria-hidden="true">⌖</span>Mapa</button>
           <button data-view="contacts"><span aria-hidden="true">♙</span>Contactos</button>
           <button data-view="history"><span aria-hidden="true">◷</span>Historial</button>
@@ -187,7 +186,7 @@
           <button id="modal-close" class="icon-button" aria-label="Cerrar">×</button>
         </div>
 
-        <footer class="app-version" aria-label="Versión de la aplicación">v1.0.2</footer>
+        <footer class="app-version" aria-label="Versión de la aplicación">v1.0.3</footer>
         <div id="modal-body"></div>
       </div>
     </div>

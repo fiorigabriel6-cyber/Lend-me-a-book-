@@ -231,7 +231,8 @@ async function returnBook(req, res, next) {
     const params = z.object({ id: z.string().uuid() }).parse(req.params);
     await client.query('BEGIN');
     const loanResult = await client.query(
-      `SELECT l.*, b.title AS book_title, b.owner_id, c.name AS contact_name, c.linked_user_id
+      `SELECT l.*, b.title AS book_title, b.owner_id, b.ownership,
+              c.name AS contact_name, c.linked_user_id
        FROM loans l
        JOIN books b ON b.id = l.book_id
        JOIN contacts c ON c.id = l.borrower_contact_id
@@ -253,6 +254,7 @@ async function returnBook(req, res, next) {
     );
     await client.query(
       `UPDATE books SET status = 'available', current_contact_id = NULL, due_date = NULL,
+       deleted_at = CASE WHEN ownership = 'borrowed' THEN NOW() ELSE deleted_at END,
        updated_at = NOW() WHERE id = $1`,
       [loan.book_id]
     );
@@ -260,6 +262,13 @@ async function returnBook(req, res, next) {
       `INSERT INTO history (user_id, book_id, loan_id, type, book_title, contact_name, note)
        VALUES ($1,$2,$3,'returned',$4,$5,'Book returned')`,
       [loan.owner_id, loan.book_id, loan.id, loan.book_title, loan.contact_name]
+    );
+    await client.query(
+      `INSERT INTO history (user_id, book_id, loan_id, type, book_title, contact_name, note)
+       SELECT c.linked_user_id, $2, $3, 'returned', $4, $5, 'Book returned'
+       FROM contacts c
+       WHERE c.id = $1 AND c.linked_user_id IS NOT NULL`,
+      [loan.borrower_contact_id, loan.book_id, loan.id, loan.book_title, loan.contact_name]
     );
     await client.query('COMMIT');
     res.json({ loan: { id: loan.id, status: 'returned' } });

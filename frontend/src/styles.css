@@ -78,8 +78,10 @@ input:focus, select:focus { border-color: var(--terracotta); box-shadow: 0 0 0 3
 .icon-button .profile-button-initial { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #2c221e; color: white; font: 700 11px "Lora", serif; }
 .icon-button b { display: grid; place-items: center; min-width: 22px; height: 22px; border-radius: 11px; background: var(--terracotta); color: white; font-size: 11px; }
 .notification-icon { display: inline-block; margin-right: 3px; font-size: 17px; line-height: 1; }
-#notifications-button { position: relative; }
-.loan-status-dot { position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border: 2px solid var(--paper); border-radius: 50%; background: var(--sage); }
+.loan-status-dot { display: inline-block; width: 9px; height: 9px; border: 2px solid var(--paper); border-radius: 50%; background: var(--sage); }
+.inline-dot { vertical-align: middle; margin-left: 4px; }
+.loan-nav-item { position: relative; }
+.footer-dot { position: absolute; top: 2px; right: 20%; }
 main { flex: 1; overflow: auto; padding: 16px 16px 88px; }
 .view { display: none; max-width: 1100px; margin: 0 auto; }
 .view.active { display: block; }
