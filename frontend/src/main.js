@@ -66,7 +66,20 @@ function escapeHtml(value = '') {
 
 function formatDate(value) {
   if (!value) return 'Sin fecha';
-  return new Intl.DateTimeFormat('es-AR').format(new Date(`${value}T00:00:00`));
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Fecha inválida';
+  return new Intl.DateTimeFormat('es-AR', {
+    timeZone: 'UTC'
+  }).format(date);
+}
+
+function toLocalDateInput(daysFromToday) {
+  const date = new Date();
+  date.setDate(date.getDate() + daysFromToday);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 function setAuthMode(mode) {
@@ -691,7 +704,7 @@ function openLoanModal(bookId = '', contactId = '') {
   const linkedContacts = state.contacts.filter(contact => contact.linked_user_id);
   if (!availableBooks.length) return showToast('No tenés libros disponibles');
   if (!linkedContacts.length) return showToast('Necesitás un contacto con cuenta');
-  const defaultDate = new Date(Date.now() + 15 * 86400000).toISOString().slice(0, 10);
+  const defaultDate = toLocalDateInput(15);
   openModal('Registrar préstamo', `
     <form id="loan-form" class="form-grid">
       <label>Libro<select name="bookId">${availableBooks.map(book => `<option value="${book.id}" ${book.id === bookId ? 'selected' : ''}>${escapeHtml(book.title)}</option>`).join('')}</select></label>

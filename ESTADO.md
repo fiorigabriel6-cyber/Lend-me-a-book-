@@ -29,6 +29,7 @@ El backend, el esquema PostgreSQL y el frontend responsive están implementados.
 - Eliminación segura de contactos sin préstamos activos.
 - Eliminación segura de libros sin préstamos activos.
 - Vista de detalle de libros accesible al tocar la tarjeta.
+- Normalización segura de fechas de préstamo para evitar valores inválidos.
 - Importación desde la agenda móvil mediante Contact Picker.
 - Alta móvil con botón flotante y escaneo ISBN mediante cámara.
 - Botón flotante visible únicamente después de iniciar sesión.
