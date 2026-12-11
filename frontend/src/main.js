@@ -16,7 +16,10 @@ const state = {
   map: null,
   mapLayers: [],
   scanner: null,
-  scannerStream: null
+  scannerStream: null,
+  syncTimer: null,
+  syncInFlight: false,
+  activeConversationId: null
 };
 
 const $ = selector => document.querySelector(selector);
@@ -31,6 +34,7 @@ async function api(path, options = {}) {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options.headers
     }
+
   });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -39,6 +43,25 @@ async function api(path, options = {}) {
   }
 
   return body;
+}
+
+function refreshActiveConversation() {
+  if (!state.activeConversationId) return;
+  const messages = state.messages
+    .filter(message =>
+      message.sender_id === state.activeConversationId ||
+      message.receiver_id === state.activeConversationId
+    )
+    .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+  const list = $('#conversation-list');
+  if (!list) return;
+  list.innerHTML = messages.map(message => `
+    <div class="message-bubble ${message.sender_id === state.user.id ? 'mine' : 'theirs'}">
+      ${escapeHtml(message.body)}
+      <small>${new Date(message.created_at).toLocaleString('es-AR')}</small>
+    </div>
+  `).join('');
+  list.scrollTop = list.scrollHeight;
 }
 
 async function inviteFriend() {
@@ -81,6 +104,7 @@ function renderMessages() {
 }
 
 async function openConversation(otherId) {
+  state.activeConversationId = otherId;
   const messages = state.messages
     .filter(message => message.sender_id === otherId || message.receiver_id === otherId)
     .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
@@ -112,6 +136,7 @@ async function openConversation(otherId) {
     .filter(message => message.receiver_id === state.user.id && !message.read_at)
     .map(message => api(`/api/messages/${message.id}/read`, { method: 'PATCH' })));
   await loadAll();
+  refreshActiveConversation();
 
   if (contact) {
     $('#message-form').addEventListener('submit', async event => {
@@ -208,6 +233,7 @@ function openModal(title, html) {
 
 function closeModal() {
   stopScanner();
+  state.activeConversationId = null;
   $('#modal').classList.add('hidden');
   $('#modal-body').innerHTML = '';
 }
@@ -280,14 +306,46 @@ async function enterApp() {
   $('#app-view').classList.remove('hidden');
   $('.mobile-add-button').classList.remove('hidden');
   await loadAll();
+  startRealtimeSync();
 }
 
 function logout() {
+  stopRealtimeSync();
   localStorage.removeItem(tokenKey);
   state.user = null;
   $('#app-view').classList.add('hidden');
   $('#auth-view').classList.remove('hidden');
   $('.mobile-add-button').classList.add('hidden');
+}
+
+async function syncAll() {
+  if (!state.user || state.syncInFlight || document.visibilityState === 'hidden') return;
+  state.syncInFlight = true;
+  try {
+    const sync = await api('/api/sync');
+    state.books = sync.books;
+    state.contacts = sync.contacts;
+    state.loans = sync.loans;
+    state.notifications = sync.notifications;
+    state.messages = sync.messages;
+    state.history = sync.history;
+    renderAll();
+    refreshActiveConversation();
+  } catch (error) {
+    console.warn('Realtime sync failed', error);
+  } finally {
+    state.syncInFlight = false;
+  }
+}
+
+function startRealtimeSync() {
+  stopRealtimeSync();
+  state.syncTimer = window.setInterval(syncAll, 5000);
+}
+
+function stopRealtimeSync() {
+  if (state.syncTimer) window.clearInterval(state.syncTimer);
+  state.syncTimer = null;
 }
 
 async function loadAll() {
@@ -347,7 +405,7 @@ function openProfile() {
         <div><dt>Nombre</dt><dd>${escapeHtml(state.user.name)}</dd></div>
         <div><dt>Email</dt><dd>${escapeHtml(state.user.email)}</dd></div>
         <div><dt>Teléfono</dt><dd>${escapeHtml(state.user.phone || 'No informado')}</dd></div>
-        <div><dt>Versión</dt><dd>1.0.9</dd></div>
+        <div><dt>Versión</dt><dd>1.0.10</dd></div>
       </dl>
       <button id="profile-logout-button" class="secondary">Cerrar sesión</button>
     </div>
@@ -1143,6 +1201,15 @@ $('#locate-button').addEventListener('click', () => {
     position => showUserLocation(position.coords.latitude, position.coords.longitude),
     () => showToast('No pudimos acceder a tu ubicación')
   );
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    stopRealtimeSync();
+  } else if (state.user) {
+    syncAll();
+    startRealtimeSync();
+  }
 });
 
 setAuthMode('login');

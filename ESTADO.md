@@ -2,7 +2,7 @@
 
 Última actualización: 2026-12-10
 
-Versión actual: **1.0.9**
+Versión actual: **1.0.10**
 
 ## Resumen
 
@@ -45,6 +45,8 @@ El backend, el esquema PostgreSQL y el frontend responsive están implementados.
 - Botón Nuevo mensaje corregido y accesible desde contactos.
 - Botón Nuevo mensaje ubicado en Mensajes y acción Eliminar chat con estilo propio.
 - Invitaciones compartibles con vinculación automática bidireccional.
+- Sincronización automática cada 5 segundos sin recargar la página.
+- Actualización del chat abierto y pausa de polling en segundo plano.
 - Inicial del usuario visible en el perfil móvil.
 - Identificación visible de la versión 1.0.1.
 - Normalización segura de fechas de préstamo para evitar valores inválidos.
