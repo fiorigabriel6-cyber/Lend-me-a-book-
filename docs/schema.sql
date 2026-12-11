@@ -34,6 +34,7 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(30);
 ALTER TABLE contacts ALTER COLUMN phone DROP NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS users_phone_unique ON users(phone) WHERE phone IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS contacts_owner_email_unique ON contacts(owner_id, email) WHERE email IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS contacts_owner_phone_unique ON contacts(owner_id, phone) WHERE phone IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS books (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -127,6 +128,17 @@ CREATE TABLE IF NOT EXISTS book_ratings (
   UNIQUE(user_id, book_id)
 );
 
+CREATE TABLE IF NOT EXISTS invitations (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  inviter_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  invitee_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  token VARCHAR(64) NOT NULL UNIQUE,
+  status VARCHAR(20) NOT NULL CHECK (status IN ('pending', 'accepted', 'expired', 'cancelled')),
+  expires_at TIMESTAMPTZ NOT NULL,
+  accepted_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE INDEX IF NOT EXISTS idx_books_owner_status ON books(owner_id, status);
 CREATE INDEX IF NOT EXISTS idx_contacts_owner_favorite ON contacts(owner_id, favorite);
 CREATE INDEX IF NOT EXISTS idx_loans_lender_status ON loans(lender_id, status);
@@ -135,5 +147,7 @@ CREATE INDEX IF NOT EXISTS idx_history_user_occurred ON history(user_id, occurre
 CREATE INDEX IF NOT EXISTS idx_messages_receiver_unread ON messages(receiver_id, read_at, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_messages_participants ON messages(sender_id, receiver_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_book_ratings_book ON book_ratings(book_id);
+CREATE INDEX IF NOT EXISTS idx_invitations_inviter ON invitations(inviter_id, status);
+CREATE INDEX IF NOT EXISTS idx_invitations_invitee ON invitations(invitee_id);
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS deleted_by_sender_at TIMESTAMPTZ;
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS deleted_by_receiver_at TIMESTAMPTZ;

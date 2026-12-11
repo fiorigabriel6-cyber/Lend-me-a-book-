@@ -3,6 +3,7 @@ import { BrowserMultiFormatReader } from '@zxing/browser';
 
 const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 const tokenKey = 'lend-me-a-book-token';
+const invitationKey = 'lend-me-a-book-invitation';
 const state = {
   user: null,
   books: [],
@@ -30,14 +31,25 @@ async function api(path, options = {}) {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options.headers
     }
-
   });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
     if (response.status === 401) logout();
     throw new Error(body.error?.message || 'No se pudo completar la solicitud');
   }
+
   return body;
+}
+
+async function inviteFriend() {
+  try {
+    const result = await api('/api/invitations', { method: 'POST' });
+    const url = `${window.location.origin}/?invite=${encodeURIComponent(result.invitation.token)}`;
+    await navigator.clipboard.writeText(url);
+    showToast('Enlace de invitación copiado');
+  } catch (error) {
+    showToast(error.message);
+  }
 }
 
 function renderMessages() {
@@ -246,6 +258,8 @@ async function handleAuth(event) {
     payload.name = form.get('name').trim();
     payload.phone = form.get('phone').trim() || undefined;
   }
+  const invitationToken = sessionStorage.getItem(invitationKey);
+  if (invitationToken) payload.invitationToken = invitationToken;
   $('#auth-error').textContent = '';
   try {
     const result = await api(`/api/auth/${mode}`, {
@@ -253,6 +267,7 @@ async function handleAuth(event) {
       body: JSON.stringify(payload)
     });
     localStorage.setItem(tokenKey, result.token);
+    sessionStorage.removeItem(invitationKey);
     state.user = result.user;
     await enterApp();
   } catch (error) {
@@ -332,7 +347,7 @@ function openProfile() {
         <div><dt>Nombre</dt><dd>${escapeHtml(state.user.name)}</dd></div>
         <div><dt>Email</dt><dd>${escapeHtml(state.user.email)}</dd></div>
         <div><dt>Teléfono</dt><dd>${escapeHtml(state.user.phone || 'No informado')}</dd></div>
-        <div><dt>Versión</dt><dd>1.0.8</dd></div>
+        <div><dt>Versión</dt><dd>1.0.9</dd></div>
       </dl>
       <button id="profile-logout-button" class="secondary">Cerrar sesión</button>
     </div>
@@ -1048,6 +1063,7 @@ document.addEventListener('click', event => {
   if (action === 'open-contact-modal') openContactModal();
   if (action === 'open-loan-modal') openLoanModal();
   if (action === 'new-message') openNewMessage();
+  if (action === 'invite-friend') inviteFriend();
   const conversation = event.target.closest('[data-conversation]');
   if (conversation && event.target.closest('button')) openConversation(conversation.dataset.conversation);
   const deleteConversationButton = event.target.closest('[data-delete-conversation]');
@@ -1130,4 +1146,17 @@ $('#locate-button').addEventListener('click', () => {
 });
 
 setAuthMode('login');
+const invitationToken = new URLSearchParams(window.location.search).get('invite');
+if (invitationToken) {
+  sessionStorage.setItem(invitationKey, invitationToken);
+  setAuthMode('register');
+  api(`/api/invitations/${encodeURIComponent(invitationToken)}`)
+    .then(result => {
+      $('#auth-error').textContent = `Te invitó ${result.invitation.inviter_name}. Creá tu cuenta para conectar.`;
+    })
+    .catch(error => {
+      sessionStorage.removeItem(invitationKey);
+      $('#auth-error').textContent = error.message;
+    });
+}
 if (localStorage.getItem(tokenKey)) enterApp();
