@@ -117,51 +117,52 @@ async function openConversation(otherId) {
         showToast(error.message);
       }
 
-      function openNewMessage() {
-        const linkedContacts = state.contacts.filter(contact => contact.linked_user_id);
-        if (!linkedContacts.length) {
-          showToast('Necesitás contactos vinculados para enviar mensajes');
-          return;
-        }
-        openModal('Nuevo mensaje', `
-          <form id="new-message-form" class="form-grid">
-            <label>Contacto<select name="contactId">${linkedContacts.map(contact => `<option value="${contact.id}">${escapeHtml(contact.name)}</option>`).join('')}</select></label>
-            <label>Mensaje<textarea name="body" maxlength="1000" rows="4" required placeholder="Escribí tu mensaje..."></textarea></label>
-            <button class="primary" type="submit">Enviar mensaje</button>
-          </form>
-        `);
-        $('#new-message-form').addEventListener('submit', async event => {
-          event.preventDefault();
-          const form = new FormData(event.currentTarget);
-          try {
-            await api('/api/messages', {
-              method: 'POST',
-              body: JSON.stringify({
-                contactId: form.get('contactId'),
-                body: form.get('body').trim()
-              })
-            });
-            closeModal();
-            showToast('Mensaje enviado');
-            await loadAll();
-          } catch (error) {
-            showToast(error.message);
-          }
-        });
-      }
-
-      async function deleteConversation(otherUserId) {
-        if (!window.confirm('¿Eliminar este chat? El otro usuario conservará sus mensajes.')) return;
-        try {
-          await api(`/api/messages/conversation/${otherUserId}`, { method: 'DELETE' });
-          closeModal();
-          showToast('Chat eliminado');
-          await loadAll();
-        } catch (error) {
-          showToast(error.message);
-        }
-      }
     });
+  }
+}
+
+function openNewMessage() {
+  const linkedContacts = state.contacts.filter(contact => contact.linked_user_id);
+  if (!linkedContacts.length) {
+    showToast('Necesitás contactos vinculados para enviar mensajes');
+    return;
+  }
+  openModal('Nuevo mensaje', `
+    <form id="new-message-form" class="form-grid">
+      <label>Contacto<select name="contactId">${linkedContacts.map(contact => `<option value="${contact.id}">${escapeHtml(contact.name)}</option>`).join('')}</select></label>
+      <label>Mensaje<textarea name="body" maxlength="1000" rows="4" required placeholder="Escribí tu mensaje..."></textarea></label>
+      <button class="primary" type="submit">Enviar mensaje</button>
+    </form>
+  `);
+  $('#new-message-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    try {
+      await api('/api/messages', {
+        method: 'POST',
+        body: JSON.stringify({
+          contactId: form.get('contactId'),
+          body: form.get('body').trim()
+        })
+      });
+      closeModal();
+      showToast('Mensaje enviado');
+      await loadAll();
+    } catch (error) {
+      showToast(error.message);
+    }
+  });
+}
+
+async function deleteConversation(otherUserId) {
+  if (!window.confirm('¿Eliminar este chat? El otro usuario conservará sus mensajes.')) return;
+  try {
+    await api(`/api/messages/conversation/${otherUserId}`, { method: 'DELETE' });
+    closeModal();
+    showToast('Chat eliminado');
+    await loadAll();
+  } catch (error) {
+    showToast(error.message);
   }
 }
 
@@ -331,7 +332,7 @@ function openProfile() {
         <div><dt>Nombre</dt><dd>${escapeHtml(state.user.name)}</dd></div>
         <div><dt>Email</dt><dd>${escapeHtml(state.user.email)}</dd></div>
         <div><dt>Teléfono</dt><dd>${escapeHtml(state.user.phone || 'No informado')}</dd></div>
-        <div><dt>Versión</dt><dd>1.0.6</dd></div>
+        <div><dt>Versión</dt><dd>1.0.7</dd></div>
       </dl>
       <button id="profile-logout-button" class="secondary">Cerrar sesión</button>
     </div>
