@@ -111,6 +111,8 @@ CREATE TABLE IF NOT EXISTS messages (
   contact_id UUID REFERENCES contacts(id) ON DELETE SET NULL,
   body VARCHAR(1000) NOT NULL,
   read_at TIMESTAMPTZ,
+  deleted_by_sender_at TIMESTAMPTZ,
+  deleted_by_receiver_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CHECK (sender_id <> receiver_id)
 );
@@ -133,3 +135,5 @@ CREATE INDEX IF NOT EXISTS idx_history_user_occurred ON history(user_id, occurre
 CREATE INDEX IF NOT EXISTS idx_messages_receiver_unread ON messages(receiver_id, read_at, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_messages_participants ON messages(sender_id, receiver_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_book_ratings_book ON book_ratings(book_id);
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS deleted_by_sender_at TIMESTAMPTZ;
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS deleted_by_receiver_at TIMESTAMPTZ;

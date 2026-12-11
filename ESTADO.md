@@ -2,7 +2,7 @@
 
 Última actualización: 2026-12-10
 
-Versión actual: **1.0.5**
+Versión actual: **1.0.6**
 
 ## Resumen
 
@@ -40,6 +40,8 @@ El backend, el esquema PostgreSQL y el frontend responsive están implementados.
 - Calificación de libros de 1 a 5 en el detalle.
 - Estados claros de préstamos enviados y pendientes de aceptación.
 - Mensajes y calificaciones validados contra producción.
+- Mensajes con inicio de chat, historial y eliminación individual.
+- Mapa limitado a los préstamos realizados por el usuario.
 - Inicial del usuario visible en el perfil móvil.
 - Identificación visible de la versión 1.0.1.
 - Normalización segura de fechas de préstamo para evitar valores inválidos.

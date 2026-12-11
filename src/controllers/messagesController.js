@@ -11,7 +11,12 @@ async function list(req, res, next) {
        FROM messages m
        JOIN users sender ON sender.id = m.sender_id
        JOIN users receiver ON receiver.id = m.receiver_id
-       WHERE m.sender_id = $1 OR m.receiver_id = $1
+       WHERE (m.sender_id = $1 OR m.receiver_id = $1)
+         AND (
+           (m.sender_id = $1 AND m.deleted_by_sender_at IS NULL)
+           OR
+           (m.receiver_id = $1 AND m.deleted_by_receiver_at IS NULL)
+         )
        ORDER BY m.created_at DESC
        LIMIT 250`,
       [req.user.id]
@@ -73,4 +78,34 @@ async function markRead(req, res, next) {
   }
 }
 
-module.exports = { list, send, markRead };
+async function removeConversation(req, res, next) {
+  try {
+    const params = z.object({ otherUserId: z.string().uuid() }).parse(req.params);
+    const result = await pool.query(
+      `UPDATE messages
+       SET deleted_by_sender_at = CASE
+             WHEN sender_id = $1 THEN COALESCE(deleted_by_sender_at, NOW())
+             ELSE deleted_by_sender_at
+           END,
+           deleted_by_receiver_at = CASE
+             WHEN receiver_id = $1 THEN COALESCE(deleted_by_receiver_at, NOW())
+             ELSE deleted_by_receiver_at
+           END
+       WHERE (sender_id = $1 AND receiver_id = $2)
+          OR (sender_id = $2 AND receiver_id = $1)
+       RETURNING id`,
+      [req.user.id, params.otherUserId]
+    );
+    if (!result.rows.length) {
+      return next(new AppError('Conversation not found', 404, 'NOT_FOUND'));
+    }
+    res.status(204).send();
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return next(new AppError('Invalid conversation', 400, 'VALIDATION_ERROR', error.flatten()));
+    }
+    return next(error);
+  }
+}
+
+module.exports = { list, send, markRead, removeConversation };

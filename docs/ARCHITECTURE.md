@@ -34,7 +34,11 @@ Los libros pueden eliminarse de la biblioteca mediante borrado lógico. La elimi
 
 Los mensajes solo pueden enviarse entre usuarios vinculados por un contacto. El receptor puede marcarlos como leídos y el frontend muestra indicadores de mensajes nuevos.
 
+Cada usuario puede eliminar su vista de una conversación sin borrar los mensajes del otro participante.
+
 Cada usuario puede calificar de 1 a 5 cada libro visible en su biblioteca. El sistema conserva una calificación por usuario y libro y calcula el promedio público.
+
+El mapa muestra únicamente préstamos activos creados por el usuario autenticado. Los libros recibidos no aparecen como ubicaciones propias.
 
 Los contactos solo pueden eliminarse cuando no tienen préstamos pendientes o activos. La eliminación es lógica: el registro se conserva para mantener las referencias históricas y puede reactivarse al volver a agregarse.
 

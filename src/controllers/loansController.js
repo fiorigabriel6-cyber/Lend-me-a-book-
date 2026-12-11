@@ -302,7 +302,7 @@ async function map(req, res, next) {
        JOIN contacts c ON c.id = l.borrower_contact_id
        WHERE l.status = 'active'
          AND l.latitude IS NOT NULL AND l.longitude IS NOT NULL
-         AND (l.lender_id = $1 OR c.linked_user_id = $1)
+         AND l.lender_id = $1
        ORDER BY l.created_at DESC`,
       [req.user.id]
     );
