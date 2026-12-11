@@ -2,7 +2,7 @@
 
 Última actualización: 2026-12-10
 
-Versión actual: **1.0.13**
+Versión actual: **1.0.14**
 
 ## Resumen
 
@@ -51,6 +51,7 @@ El backend, el esquema PostgreSQL y el frontend responsive están implementados.
 - Header fijo, menú hamburguesa y footer móvil con tres acciones.
 - Estado pendiente visible en Biblioteca con destinatario.
 - Menú hamburguesa móvil funcional y nombre único en escritorio.
+- Título móvil ubicado dentro del menú con panel desplazable.
 - Sincronización automática cada 5 segundos sin recargar la página.
 - Actualización del chat abierto y pausa de polling en segundo plano.
 - Inicial del usuario visible en el perfil móvil.

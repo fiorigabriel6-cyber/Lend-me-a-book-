@@ -77,10 +77,7 @@
           <button id="mobile-menu-button" class="mobile-menu-button" aria-label="Abrir menú" aria-expanded="false" aria-controls="mobile-menu-panel">
             <span aria-hidden="true">☰</span>
           </button>
-          <div class="mobile-brand">
-            <span class="brand-mark">L</span>
-            <strong>Lend me a book</strong>
-          </div>
+
           <div>
             <h2 id="page-title">Mi biblioteca</h2>
             <p id="page-subtitle">Tus libros y préstamos</p>
@@ -99,6 +96,13 @@
         </header>
 
         <div id="mobile-menu-panel" class="mobile-menu-panel hidden" aria-label="Menú principal">
+          <div class="mobile-menu-brand">
+            <span class="brand-mark">L</span>
+            <div>
+              <strong>Lend me a book</strong>
+              <span>Tu biblioteca compartida</span>
+            </div>
+          </div>
           <button data-view="library"><span aria-hidden="true">▤</span>Biblioteca</button>
           <button data-view="loans"><span aria-hidden="true">↗</span>Préstamos</button>
           <button data-view="map"><span aria-hidden="true">⌖</span>Mapa privado</button>
@@ -209,7 +213,7 @@
           <button id="modal-close" class="icon-button" aria-label="Cerrar">×</button>
         </div>
 
-        <footer class="app-version" aria-label="Versión de la aplicación">v1.0.13</footer>
+        <footer class="app-version" aria-label="Versión de la aplicación">v1.0.14</footer>
         <div id="modal-body"></div>
       </div>
     </div>
