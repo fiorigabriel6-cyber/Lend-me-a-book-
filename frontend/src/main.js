@@ -279,7 +279,7 @@ function openProfile() {
         <div><dt>Nombre</dt><dd>${escapeHtml(state.user.name)}</dd></div>
         <div><dt>Email</dt><dd>${escapeHtml(state.user.email)}</dd></div>
         <div><dt>Teléfono</dt><dd>${escapeHtml(state.user.phone || 'No informado')}</dd></div>
-        <div><dt>Versión</dt><dd>1.0.4</dd></div>
+        <div><dt>Versión</dt><dd>1.0.5</dd></div>
       </dl>
       <button id="profile-logout-button" class="secondary">Cerrar sesión</button>
     </div>

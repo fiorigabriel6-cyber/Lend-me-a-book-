@@ -2,7 +2,7 @@
 
 Última actualización: 2026-12-10
 
-Versión actual: **1.0.4**
+Versión actual: **1.0.5**
 
 ## Resumen
 

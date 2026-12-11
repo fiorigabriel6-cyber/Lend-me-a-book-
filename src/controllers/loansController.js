@@ -53,8 +53,9 @@ async function list(req, res, next) {
 }
 
 async function create(req, res, next) {
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     const data = createSchema.parse(req.body);
     await client.query('BEGIN');
     const bookResult = await client.query(
@@ -112,19 +113,20 @@ async function create(req, res, next) {
     await client.query('COMMIT');
     res.status(201).json({ loan });
   } catch (error) {
-    await client.query('ROLLBACK').catch(() => {});
+    if (client) await client.query('ROLLBACK').catch(() => {});
     if (error instanceof z.ZodError) {
       return next(new AppError('Invalid loan data', 400, 'VALIDATION_ERROR', error.flatten()));
     }
     return next(error);
   } finally {
-    client.release();
+    client?.release();
   }
 }
 
 async function accept(req, res, next) {
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     const params = z.object({ id: z.string().uuid() }).parse(req.params);
     const data = acceptSchema.parse(req.body);
     await client.query('BEGIN');
@@ -182,19 +184,20 @@ async function accept(req, res, next) {
     await client.query('COMMIT');
     res.json({ loan: { id: loan.id, status: 'active', privacy } });
   } catch (error) {
-    await client.query('ROLLBACK').catch(() => {});
+    if (client) await client.query('ROLLBACK').catch(() => {});
     if (error instanceof z.ZodError) {
       return next(new AppError('Invalid coordinates', 400, 'VALIDATION_ERROR', error.flatten()));
     }
     return next(error);
   } finally {
-    client.release();
+    client?.release();
   }
 }
 
 async function cancel(req, res, next) {
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     const params = z.object({ id: z.string().uuid() }).parse(req.params);
     await client.query('BEGIN');
     const loanResult = await client.query(
@@ -219,19 +222,20 @@ async function cancel(req, res, next) {
     await client.query('COMMIT');
     res.json({ loan: { id: loan.id, status: 'cancelled' } });
   } catch (error) {
-    await client.query('ROLLBACK').catch(() => {});
+    if (client) await client.query('ROLLBACK').catch(() => {});
     if (error instanceof z.ZodError) {
       return next(new AppError('Invalid loan id', 400, 'VALIDATION_ERROR', error.flatten()));
     }
     return next(error);
   } finally {
-    client.release();
+    client?.release();
   }
 }
 
 async function returnBook(req, res, next) {
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     const params = z.object({ id: z.string().uuid() }).parse(req.params);
     await client.query('BEGIN');
     const loanResult = await client.query(
@@ -277,13 +281,13 @@ async function returnBook(req, res, next) {
     await client.query('COMMIT');
     res.json({ loan: { id: loan.id, status: 'returned' } });
   } catch (error) {
-    await client.query('ROLLBACK').catch(() => {});
+    if (client) await client.query('ROLLBACK').catch(() => {});
     if (error instanceof z.ZodError) {
       return next(new AppError('Invalid loan id', 400, 'VALIDATION_ERROR', error.flatten()));
     }
     return next(error);
   } finally {
-    client.release();
+    client?.release();
   }
 }
 

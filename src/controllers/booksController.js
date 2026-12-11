@@ -85,8 +85,9 @@ async function lookup(req, res, next) {
 }
 
 async function create(req, res, next) {
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     const data = createSchema.parse(req.body);
     let contact;
     if (data.ownership === 'borrowed') {
@@ -139,13 +140,13 @@ async function create(req, res, next) {
     await client.query('COMMIT');
     res.status(201).json({ book });
   } catch (error) {
-    await client.query('ROLLBACK').catch(() => {});
+    if (client) await client.query('ROLLBACK').catch(() => {});
     if (error instanceof z.ZodError) {
       return next(new AppError('Invalid book data', 400, 'VALIDATION_ERROR', error.flatten()));
     }
     return next(error);
   } finally {
-    client.release();
+    client?.release();
   }
 }
 
@@ -162,8 +163,9 @@ async function history(req, res, next) {
 }
 
 async function remove(req, res, next) {
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     const params = z.object({ id: z.string().uuid() }).parse(req.params);
     await client.query('BEGIN');
     const book = await client.query(
@@ -196,13 +198,13 @@ async function remove(req, res, next) {
     await client.query('COMMIT');
     res.status(204).send();
   } catch (error) {
-    await client.query('ROLLBACK').catch(() => {});
+    if (client) await client.query('ROLLBACK').catch(() => {});
     if (error instanceof z.ZodError) {
       return next(new AppError('Invalid book id', 400, 'VALIDATION_ERROR', error.flatten()));
     }
     return next(error);
   } finally {
-    client.release();
+    client?.release();
   }
 }
 

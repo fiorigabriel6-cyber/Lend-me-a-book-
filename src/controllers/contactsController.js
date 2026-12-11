@@ -145,8 +145,9 @@ async function toggleFavorite(req, res, next) {
 }
 
 async function remove(req, res, next) {
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     const params = z.object({ id: z.string().uuid() }).parse(req.params);
     await client.query('BEGIN');
     const contact = await client.query(
@@ -180,13 +181,13 @@ async function remove(req, res, next) {
     await client.query('COMMIT');
     res.status(204).send();
   } catch (error) {
-    await client.query('ROLLBACK').catch(() => {});
+    if (client) await client.query('ROLLBACK').catch(() => {});
     if (error instanceof z.ZodError) {
       return next(new AppError('Invalid contact id', 400, 'VALIDATION_ERROR', error.flatten()));
     }
     return next(error);
   } finally {
-    client.release();
+    client?.release();
   }
 }
 
