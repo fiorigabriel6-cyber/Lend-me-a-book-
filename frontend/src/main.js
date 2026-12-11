@@ -1045,57 +1045,67 @@ async function deleteContact(id) {
   } catch (error) {
     showToast(error.message);
   }
+}
 
-  async function openContactDetails(id) {
-    try {
-      const result = await api(`/api/contacts/${id}`);
-      const contact = result.contact;
-      const books = result.books;
-      openModal(contact.name, `
-        <div class="contact-detail">
-          <div class="contact-detail-header">
-            <div class="contact-avatar">${escapeHtml(contact.name.charAt(0).toUpperCase())}</div>
-            <div>
-              <span class="badge">${contact.linked_user_id ? 'Cuenta vinculada' : 'Contacto local'}</span>
-              <p>${escapeHtml(contact.phone || contact.email || 'Sin contacto')}</p>
-            </div>
+async function openContactDetails(id) {
+  try {
+    const result = await api(`/api/contacts/${id}`);
+    const contact = result.contact;
+    const books = result.books || [];
+    openModal(contact.name, `
+      <div class="contact-detail">
+        <div class="contact-detail-header">
+          <div class="contact-avatar">${escapeHtml(contact.name.charAt(0).toUpperCase())}</div>
+          <div>
+            <span class="badge">${contact.linked_user_id ? 'Cuenta vinculada' : 'Contacto local'}</span>
+            <p>${escapeHtml(contact.phone || contact.email || 'Sin contacto')}</p>
+            ${contact.email && contact.phone ? `<p>${escapeHtml(contact.email)}</p>` : ''}
           </div>
-          ${contact.linked_user_id ? `
-            <h3>Biblioteca disponible</h3>
-            ${books.length ? `
-              <form id="request-loan-form" class="form-grid">
-                <label>Libro<select name="bookId">${books.map(book => `<option value="${book.id}">${escapeHtml(book.title)} — ${escapeHtml(book.author)}</option>`).join('')}</select></label>
-                <label>Quiero devolverlo el<input name="dueDate" type="date" value="${toLocalDateInput(15)}" required /></label>
-                <button class="primary" type="submit">Solicitar préstamo</button>
-              </form>
-            ` : '<p class="rating-summary">Este contacto no tiene libros disponibles.</p>'}
-          ` : '<p class="rating-summary">El contacto debe tener una cuenta vinculada para solicitar préstamos.</p>'}
         </div>
-      `);
-      if (contact.linked_user_id && books.length) {
-        $('#request-loan-form').addEventListener('submit', async event => {
-          event.preventDefault();
-          const form = new FormData(event.currentTarget);
-          try {
-            await api('/api/loans/request', {
-              method: 'POST',
-              body: JSON.stringify({
-                bookId: form.get('bookId'),
-                contactId: id,
-                dueDate: form.get('dueDate')
-              })
-            });
-            closeModal();
-            showToast('Solicitud enviada');
-            await loadAll();
-          } catch (error) {
-            showToast(error.message);
-          }
-        });
-      }
-    } catch (error) {
-      showToast(error.message);
+        ${contact.linked_user_id ? `
+          <div>
+            <h3>Biblioteca disponible</h3>
+            <p class="rating-summary">${books.length ? `${books.length} libro(s) disponible(s) para solicitar.` : 'Este contacto no tiene libros disponibles en este momento.'}</p>
+          </div>
+          ${books.length ? `
+            <form id="request-loan-form" class="form-grid">
+              <label>Libro
+                <select name="bookId" required>
+                  ${books.map(book => `<option value="${book.id}">${escapeHtml(book.title)} — ${escapeHtml(book.author || 'Autor desconocido')}</option>`).join('')}
+                </select>
+              </label>
+              <label>¿Hasta qué fecha lo querés?
+                <input name="dueDate" type="date" min="${toLocalDateInput(1)}" value="${toLocalDateInput(15)}" required />
+              </label>
+              <button class="primary" type="submit">Solicitar préstamo</button>
+            </form>
+          ` : ''}
+        ` : '<p class="rating-summary">El contacto debe tener una cuenta vinculada para ver su biblioteca y solicitar préstamos.</p>'}
+      </div>
+    `);
+    if (contact.linked_user_id && books.length) {
+      $('#request-loan-form').addEventListener('submit', async event => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        try {
+          await api('/api/loans/request', {
+            method: 'POST',
+            body: JSON.stringify({
+              bookId: form.get('bookId'),
+              contactId: id,
+              dueDate: form.get('dueDate')
+            })
+          });
+          closeModal();
+          showToast('Solicitud enviada al dueño del libro');
+          await loadAll();
+        } catch (error) {
+          showToast(error.message);
+        }
+      });
     }
+  } catch (error) {
+    showToast(error.message);
   }
 }
 
@@ -1136,7 +1146,7 @@ function openLoanModal(bookId = '', contactId = '') {
   });
 }
 
-async function acceptLoan(id) {
+async async function acceptLoan(id) {
   let coordinates = {};
   const loan = state.loans.find(item => item.id === id);
   if (loan?.capture_gps) {
@@ -1149,7 +1159,7 @@ async function acceptLoan(id) {
   }
   try {
     await api(`/api/loans/${id}/accept`, { method: 'POST', body: JSON.stringify(coordinates) });
-    showToast('Recepción confirmada');
+    showToast(loan?.requested_by_user_id ? 'Solicitud aceptada: el préstamo ya está activo' : 'Recepción confirmada');
     await loadAll();
   } catch (error) {
     showToast(error.message);
