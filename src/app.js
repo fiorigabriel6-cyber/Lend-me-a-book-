@@ -8,6 +8,7 @@ const booksRoutes = require('./routes/booksRoutes');
 const contactsRoutes = require('./routes/contactsRoutes');
 const loansRoutes = require('./routes/loansRoutes');
 const notificationsRoutes = require('./routes/notificationsRoutes');
+const messagesRoutes = require('./routes/messagesRoutes');
 
 const app = express();
 
@@ -25,6 +26,7 @@ app.use('/api/books', booksRoutes);
 app.use('/api/contacts', contactsRoutes);
 app.use('/api/loans', loansRoutes);
 app.use('/api/notifications', notificationsRoutes);
+app.use('/api/messages', messagesRoutes);
 
 app.use((_req, res) => {
   res.status(404).json({

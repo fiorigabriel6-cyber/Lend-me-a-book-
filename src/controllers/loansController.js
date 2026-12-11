@@ -34,10 +34,14 @@ async function list(req, res, next) {
   try {
     const result = await pool.query(
       `SELECT l.*, b.title AS book_title, b.author AS book_author,
-              c.name AS contact_name, c.phone AS contact_phone
+              c.name AS contact_name, c.phone AS contact_phone,
+              lender.name AS lender_name,
+              borrower.name AS borrower_name
        FROM loans l
        JOIN books b ON b.id = l.book_id
        JOIN contacts c ON c.id = l.borrower_contact_id
+       JOIN users lender ON lender.id = l.lender_id
+       JOIN users borrower ON borrower.id = c.linked_user_id
        WHERE l.lender_id = $1 OR c.linked_user_id = $1
        ORDER BY l.created_at DESC`,
       [req.user.id]

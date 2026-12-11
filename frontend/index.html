@@ -61,6 +61,7 @@
           <button class="nav-item" data-view="map"><span class="nav-icon" aria-hidden="true">⌖</span>Mapa privado</button>
           <button class="nav-item" data-view="contacts"><span class="nav-icon" aria-hidden="true">♙</span>Contactos</button>
           <button class="nav-item" data-view="history"><span class="nav-icon" aria-hidden="true">◷</span>Historial</button>
+          <button class="nav-item" data-view="messages"><span class="nav-icon" aria-hidden="true">◇</span>Mensajes<i id="desktop-message-dot" class="message-status-dot hidden"></i></button>
         </nav>
         <div class="profile-card">
           <div>
@@ -162,6 +163,16 @@
             </div>
             <div id="history-list" class="timeline"></div>
           </section>
+
+          <section id="view-messages" class="view">
+            <div class="section-heading">
+              <div>
+                <h3>Mensajes</h3>
+                <p>Conversaciones privadas con tus contactos vinculados.</p>
+              </div>
+            </div>
+            <div id="messages-list" class="stack-list"></div>
+          </section>
         </main>
 
         <nav class="bottom-nav">
@@ -170,6 +181,7 @@
           <button data-view="map"><span aria-hidden="true">⌖</span>Mapa</button>
           <button data-view="contacts"><span aria-hidden="true">♙</span>Contactos</button>
           <button data-view="history"><span aria-hidden="true">◷</span>Historial</button>
+          <button data-view="messages" class="message-nav-item"><span aria-hidden="true">◇</span>Mensajes<i id="footer-message-dot" class="message-status-dot hidden"></i></button>
         </nav>
       </div>
     </div>

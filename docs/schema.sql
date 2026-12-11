@@ -104,8 +104,32 @@ CREATE TABLE IF NOT EXISTS history (
   occurred_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS messages (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  sender_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  receiver_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  contact_id UUID REFERENCES contacts(id) ON DELETE SET NULL,
+  body VARCHAR(1000) NOT NULL,
+  read_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CHECK (sender_id <> receiver_id)
+);
+
+CREATE TABLE IF NOT EXISTS book_ratings (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  book_id UUID NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+  rating SMALLINT NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE(user_id, book_id)
+);
+
 CREATE INDEX IF NOT EXISTS idx_books_owner_status ON books(owner_id, status);
 CREATE INDEX IF NOT EXISTS idx_contacts_owner_favorite ON contacts(owner_id, favorite);
 CREATE INDEX IF NOT EXISTS idx_loans_lender_status ON loans(lender_id, status);
 CREATE INDEX IF NOT EXISTS idx_notifications_user_unread ON notifications(user_id, read_at);
 CREATE INDEX IF NOT EXISTS idx_history_user_occurred ON history(user_id, occurred_at DESC);
+CREATE INDEX IF NOT EXISTS idx_messages_receiver_unread ON messages(receiver_id, read_at, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_messages_participants ON messages(sender_id, receiver_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_book_ratings_book ON book_ratings(book_id);

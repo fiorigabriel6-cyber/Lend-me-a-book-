@@ -29,6 +29,9 @@ async function list(req, res, next) {
               c.name AS contact_name,
               c.phone AS contact_phone,
               lender.name AS lender_name,
+              rating_summary.average_rating,
+              rating_summary.rating_count,
+              own_rating.rating AS user_rating,
               CASE WHEN b.owner_id <> $1 THEN 'borrowed' ELSE b.status END AS status,
               CASE WHEN b.owner_id <> $1 THEN active_loan.due_date ELSE b.due_date END AS due_date,
               CASE WHEN b.owner_id <> $1 THEN 'borrowed' ELSE b.ownership END AS ownership
@@ -44,6 +47,13 @@ async function list(req, res, next) {
            AND recipient.linked_user_id = $1
          LIMIT 1
        ) active_loan ON TRUE
+       LEFT JOIN LATERAL (
+         SELECT ROUND(AVG(br.rating)::numeric, 1) AS average_rating,
+                COUNT(*)::int AS rating_count
+         FROM book_ratings br
+         WHERE br.book_id = b.id
+       ) rating_summary ON TRUE
+       LEFT JOIN book_ratings own_rating ON own_rating.book_id = b.id AND own_rating.user_id = $1
        WHERE (b.owner_id = $1 OR active_loan.due_date IS NOT NULL)
          AND b.deleted_at IS NULL
        ORDER BY b.created_at DESC`,
@@ -196,4 +206,46 @@ async function remove(req, res, next) {
   }
 }
 
-module.exports = { list, lookupIsbn: lookup, create, history, remove };
+async function rate(req, res, next) {
+  try {
+    const params = z.object({
+      id: z.string().uuid(),
+      rating: z.number().int().min(1).max(5)
+    }).parse({ id: req.params.id, rating: req.body.rating });
+    const visibleBook = await pool.query(
+      `SELECT b.id
+       FROM books b
+       LEFT JOIN LATERAL (
+         SELECT 1 AS exists FROM loans l
+         JOIN contacts c ON c.id = l.borrower_contact_id
+         WHERE l.book_id = b.id
+           AND l.status = 'active'
+           AND c.linked_user_id = $1
+         LIMIT 1
+       ) borrowed ON TRUE
+       WHERE b.id = $2 AND b.deleted_at IS NULL
+         AND (b.owner_id = $1 OR borrowed.exists IS NOT NULL)`,
+      [req.user.id, params.id]
+    );
+    if (!visibleBook.rows[0]) {
+      return next(new AppError('Book not found', 404, 'NOT_FOUND'));
+    }
+
+    const result = await pool.query(
+      `INSERT INTO book_ratings (user_id, book_id, rating)
+       VALUES ($1,$2,$3)
+       ON CONFLICT (user_id, book_id)
+       DO UPDATE SET rating = EXCLUDED.rating, updated_at = NOW()
+       RETURNING rating`,
+      [req.user.id, params.id, params.rating]
+    );
+    res.json({ rating: result.rows[0].rating });
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return next(new AppError('Invalid rating', 400, 'VALIDATION_ERROR', error.flatten()));
+    }
+    return next(error);
+  }
+}
+
+module.exports = { list, lookupIsbn: lookup, create, history, remove, rate };

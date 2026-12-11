@@ -9,6 +9,7 @@ const state = {
   contacts: [],
   loans: [],
   notifications: [],
+  messages: [],
   history: [],
   filter: 'all',
   map: null,
@@ -29,6 +30,7 @@ async function api(path, options = {}) {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options.headers
     }
+
   });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -36,6 +38,93 @@ async function api(path, options = {}) {
     throw new Error(body.error?.message || 'No se pudo completar la solicitud');
   }
   return body;
+}
+
+function renderMessages() {
+  const conversations = new Map();
+  state.messages.forEach(message => {
+    const otherId = message.sender_id === state.user.id ? message.receiver_id : message.sender_id;
+    const otherName = message.sender_id === state.user.id ? message.receiver_name : message.sender_name;
+    const current = conversations.get(otherId);
+    if (!current || new Date(message.created_at) > new Date(current.created_at)) {
+      conversations.set(otherId, { otherId, otherName, ...message });
+    }
+  });
+
+  $('#messages-list').innerHTML = conversations.size ? [...conversations.values()].map(message => {
+    const unread = message.receiver_id === state.user.id && !message.read_at;
+    return `
+      <article class="card message-card ${unread ? 'unread' : ''}" data-conversation="${message.otherId}" tabindex="0" role="button">
+        <span class="badge">${unread ? 'Mensaje nuevo' : 'Conversación'}</span>
+        <h3>${escapeHtml(message.otherName)}</h3>
+        <p class="message-preview">${escapeHtml(message.body)}</p>
+        <p>${new Date(message.created_at).toLocaleString('es-AR')}</p>
+      </article>
+    `;
+  }).join('') : '<div class="empty">Todavía no hay mensajes.</div>';
+}
+
+async function openConversation(otherId) {
+  const messages = state.messages
+    .filter(message => message.sender_id === otherId || message.receiver_id === otherId)
+    .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+  const otherName = messages[0]?.sender_id === state.user.id
+    ? messages[0].receiver_name
+    : messages[0]?.sender_name;
+  const contact = state.contacts.find(item => item.linked_user_id === otherId);
+  openModal(`Mensajes con ${otherName || 'contacto'}`, `
+    <div id="conversation-list" class="stack-list">
+      ${messages.map(message => `
+        <div class="message-bubble ${message.sender_id === state.user.id ? 'mine' : 'theirs'}">
+          ${escapeHtml(message.body)}
+          <small>${new Date(message.created_at).toLocaleString('es-AR')}</small>
+        </div>
+      `).join('')}
+    </div>
+    ${contact ? `
+      <form id="message-form" class="message-compose">
+        <input name="body" maxlength="1000" placeholder="Escribí un mensaje..." required />
+        <button class="primary" type="submit">Enviar</button>
+      </form>
+    ` : '<p class="rating-summary">El contacto debe estar vinculado para responder.</p>'}
+  `);
+
+  await Promise.all(messages
+    .filter(message => message.receiver_id === state.user.id && !message.read_at)
+    .map(message => api(`/api/messages/${message.id}/read`, { method: 'PATCH' })));
+  await loadAll();
+
+  if (contact) {
+    $('#message-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const body = new FormData(event.currentTarget).get('body').trim();
+      try {
+        await api('/api/messages', {
+          method: 'POST',
+          body: JSON.stringify({ contactId: contact.id, body })
+        });
+        closeModal();
+        showToast('Mensaje enviado');
+        await loadAll();
+      } catch (error) {
+        showToast(error.message);
+      }
+    });
+  }
+}
+
+async function rateBook(id, rating) {
+  try {
+    await api(`/api/books/${id}/rating`, {
+      method: 'PUT',
+      body: JSON.stringify({ rating })
+    });
+    showToast('Calificación guardada');
+    await loadAll();
+    openBookDetails(id);
+  } catch (error) {
+    showToast(error.message);
+  }
 }
 
 function showToast(message) {
@@ -135,12 +224,13 @@ function logout() {
 
 async function loadAll() {
   try {
-    const [profile, books, contacts, loans, notifications, history] = await Promise.all([
+    const [profile, books, contacts, loans, notifications, messages, history] = await Promise.all([
       api('/api/auth/profile'),
       api('/api/books'),
       api('/api/contacts'),
       api('/api/loans'),
       api('/api/notifications'),
+      api('/api/messages'),
       api('/api/books/history')
     ]);
     state.user = profile.user;
@@ -148,6 +238,7 @@ async function loadAll() {
     state.contacts = contacts.contacts;
     state.loans = loans.loans;
     state.notifications = notifications.notifications;
+    state.messages = messages.messages;
     state.history = history.history;
     renderAll();
   } catch (error) {
@@ -161,6 +252,9 @@ function renderAll() {
   $('#profile-button-initial').textContent = state.user.name?.charAt(0)?.toUpperCase() || 'L';
   const unreadNotifications = state.notifications.filter(item => !item.read_at).length;
   $('#notification-count').textContent = unreadNotifications;
+  const unreadMessages = state.messages.filter(message => message.receiver_id === state.user.id && !message.read_at).length;
+  $('#desktop-message-dot').classList.toggle('hidden', unreadMessages === 0);
+  $('#footer-message-dot').classList.toggle('hidden', unreadMessages === 0);
   const activeLoans = state.loans.filter(loan => loan.status === 'active').length;
   const hasActiveLoans = activeLoans > 0;
   $('#borrowed-status-dot').classList.toggle('hidden', !hasActiveLoans);
@@ -172,6 +266,7 @@ function renderAll() {
   renderContacts();
   renderLoans();
   renderHistory();
+  renderMessages();
   if (state.map) renderMap();
 }
 
@@ -184,7 +279,7 @@ function openProfile() {
         <div><dt>Nombre</dt><dd>${escapeHtml(state.user.name)}</dd></div>
         <div><dt>Email</dt><dd>${escapeHtml(state.user.email)}</dd></div>
         <div><dt>Teléfono</dt><dd>${escapeHtml(state.user.phone || 'No informado')}</dd></div>
-        <div><dt>Versión</dt><dd>1.0.3</dd></div>
+        <div><dt>Versión</dt><dd>1.0.4</dd></div>
       </dl>
       <button id="profile-logout-button" class="secondary">Cerrar sesión</button>
     </div>
@@ -291,7 +386,13 @@ function openBookDetails(id) {
           ${book.lender_name || contact ? `<div><dt>${book.status === 'lent' ? 'Prestado a' : 'Recibido de'}</dt><dd>${escapeHtml(book.lender_name || contact.name)}</dd></div>` : ''}
           ${book.due_date ? `<div><dt>Fecha límite</dt><dd>${formatDate(book.due_date)}</dd></div>` : ''}
           ${loan ? `<div><dt>Estado del préstamo</dt><dd>${escapeHtml(loan.status)}</dd></div>` : ''}
+          <div><dt>Calificación</dt><dd>${book.user_rating ? `${book.user_rating} / 5` : 'Sin calificar'}</dd></div>
+          ${book.average_rating ? `<div><dt>Promedio</dt><dd>${book.average_rating} / 5 (${book.rating_count} calificación${book.rating_count === 1 ? '' : 'es'})</dd></div>` : ''}
         </dl>
+        <p class="rating-summary">Calificá este libro:</p>
+        <div class="rating-row" aria-label="Calificación de 1 a 5">
+          ${[1,2,3,4,5].map(value => `<button type="button" class="${book.user_rating === value ? 'selected' : ''}" data-rate-book="${book.id}" data-rating="${value}" aria-label="${value} estrellas">${value <= (book.user_rating || 0) ? '★' : '☆'}</button>`).join('')}
+        </div>
       </div>
     </div>
     <div class="card-actions detail-actions">${actions.join('')}</div>
@@ -331,16 +432,23 @@ function renderContacts() {
 function renderLoans() {
   $('#loans-list').innerHTML = state.loans.length ? state.loans.map(loan => {
     const isRecipient = loan.lender_id !== state.user.id;
+    const statusLabel = loan.status === 'pending'
+      ? (isRecipient ? 'Pendiente de aceptar' : 'Préstamo enviado')
+      : loan.status === 'active'
+        ? (isRecipient ? 'Recibido' : 'Prestado')
+        : loan.status === 'returned'
+          ? 'Devuelto'
+          : loan.status;
     const actions = [];
     if (loan.status === 'pending' && isRecipient) actions.push(`<button data-accept-loan="${loan.id}">Confirmar recepción</button>`);
     if (loan.status === 'pending' && !isRecipient) actions.push(`<button class="danger" data-cancel-loan="${loan.id}">Cancelar</button>`);
     if (loan.status === 'active') actions.push(`<button data-return-loan="${loan.id}">Registrar devolución</button>`);
     return `
       <article class="card loan-card">
-        <span class="badge ${loan.status === 'active' ? 'lent' : ''}">${escapeHtml(loan.status)}</span>
+        <span class="badge ${loan.status === 'active' ? 'lent' : ''}">${escapeHtml(statusLabel)}</span>
         <h3>${escapeHtml(loan.book_title)}</h3>
         <div class="meta">
-          <span>${isRecipient ? 'Te lo prestó' : 'Se lo prestaste a'} ${escapeHtml(loan.contact_name)}</span>
+          <span>${isRecipient ? `Te lo prestó ${escapeHtml(loan.lender_name)}` : `Se lo prestaste a ${escapeHtml(loan.borrower_name || loan.contact_name)}`}</span>
           <span>Vence: ${formatDate(loan.due_date)}</span>
           ${loan.privacy_radius_meters ? `<span>Zona privada: ${loan.privacy_radius_meters} m</span>` : ''}
         </div>
@@ -853,7 +961,8 @@ function switchView(view) {
     loans: ['Préstamos', 'Solicitudes y devoluciones'],
     map: ['Mapa privado', 'Solo se muestra un radio aproximado'],
     contacts: ['Mis contactos', 'Agenda personal sin solicitudes'],
-    history: ['Historial', 'Actividad registrada e inmutable']
+    history: ['Historial', 'Actividad registrada e inmutable'],
+    messages: ['Mensajes', 'Conversaciones con tus contactos']
   };
   $('#page-title').textContent = metadata[view][0];
   $('#page-subtitle').textContent = metadata[view][1];
@@ -878,6 +987,10 @@ document.addEventListener('click', event => {
   if (action === 'open-book-modal') openBookModal();
   if (action === 'open-contact-modal') openContactModal();
   if (action === 'open-loan-modal') openLoanModal();
+  const conversation = event.target.closest('[data-conversation]');
+  if (conversation) openConversation(conversation.dataset.conversation);
+  const rating = event.target.closest('[data-rate-book]');
+  if (rating) rateBook(rating.dataset.rateBook, Number(rating.dataset.rating));
 
   const loanBook = event.target.closest('[data-loan-book]');
   if (loanBook) openLoanModal(loanBook.dataset.loanBook);

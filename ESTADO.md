@@ -2,7 +2,7 @@
 
 Última actualización: 2026-12-10
 
-Versión actual: **1.0.3**
+Versión actual: **1.0.4**
 
 ## Resumen
 
@@ -36,6 +36,9 @@ El backend, el esquema PostgreSQL y el frontend responsive están implementados.
 - Indicador visual de préstamos activos.
 - Indicador de préstamos activos en Inicio y navegación inferior.
 - Los libros recibidos desaparecen de la biblioteca al registrar su devolución.
+- Mensajes privados entre contactos vinculados con indicador de mensajes nuevos.
+- Calificación de libros de 1 a 5 en el detalle.
+- Estados claros de préstamos enviados y pendientes de aceptación.
 - Inicial del usuario visible en el perfil móvil.
 - Identificación visible de la versión 1.0.1.
 - Normalización segura de fechas de préstamo para evitar valores inválidos.

@@ -8,6 +8,8 @@ API REST para la biblioteca compartida inspirada en el mockup interactivo inclui
 - Biblioteca propia y libros recibidos en préstamo.
 - Alta manual o consulta de ISBN mediante OpenLibrary o Google Books.
 - Eliminación segura de libros con conservación del historial.
+- Mensajes privados entre contactos vinculados.
+- Calificación de libros de 1 a 5.
 - Alta móvil con botón flotante y escaneo de ISBN mediante cámara.
 - Agenda personal, favoritos e integración opcional con usuarios vinculados.
 - Importación manual o desde la agenda móvil mediante Contact Picker.
@@ -216,6 +218,10 @@ Todas las rutas salvo `/health` y `/api/auth/*` requieren `Authorization: Bearer
 | `GET` | `/api/books/isbn/:isbn` | Consultar metadatos ISBN |
 | `GET` | `/api/books/history` | Historial del usuario |
 | `DELETE` | `/api/books/:id` | Eliminar libro sin préstamos activos |
+| `PUT` | `/api/books/:id/rating` | Calificar libro |
+| `GET` | `/api/messages` | Listar conversaciones |
+| `POST` | `/api/messages` | Enviar mensaje |
+| `PATCH` | `/api/messages/:id/read` | Marcar mensaje como leído |
 | `GET` | `/api/contacts` | Listar agenda |
 | `POST` | `/api/contacts` | Crear contacto |
 | `PATCH` | `/api/contacts/:id/favorite` | Alternar favorito |
