@@ -10,6 +10,7 @@ API REST para la biblioteca compartida inspirada en el mockup interactivo inclui
 - Eliminación segura de libros con conservación del historial.
 - Mensajes privados entre contactos vinculados.
 - Invitaciones por enlace con vinculación automática bidireccional.
+- Solicitudes de préstamo desde el perfil de un contacto.
 - Invitaciones válidas por 72 horas.
 - Ubicación opcional al confirmar préstamos.
 - Navegación móvil con header fijo, menú hamburguesa y footer compacto.
@@ -238,6 +239,8 @@ Todas las rutas salvo `/health` y `/api/auth/*` requieren `Authorization: Bearer
 | `DELETE` | `/api/contacts/:id` | Eliminar contacto sin préstamos activos |
 | `GET` | `/api/loans` | Listar préstamos relacionados |
 | `POST` | `/api/loans` | Crear solicitud de préstamo |
+| `POST` | `/api/loans/request` | Solicitar un libro desde el perfil de un contacto |
+| `GET` | `/api/contacts/:id` | Ver detalle y biblioteca disponible de un contacto |
 | `POST` | `/api/loans/:id/accept` | Confirmar recepción y compartir zona |
 | `POST` | `/api/loans/:id/return` | Registrar devolución |
 | `GET` | `/api/loans/map` | Ubicaciones privadas activas |

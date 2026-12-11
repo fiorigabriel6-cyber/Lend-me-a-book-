@@ -63,6 +63,7 @@ CREATE TABLE IF NOT EXISTS loans (
   book_id UUID NOT NULL REFERENCES books(id) ON DELETE CASCADE,
   lender_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   borrower_contact_id UUID NOT NULL REFERENCES contacts(id) ON DELETE RESTRICT,
+  requested_by_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
   status VARCHAR(20) NOT NULL CHECK (status IN ('pending', 'active', 'returned', 'cancelled')),
   due_date DATE NOT NULL,
   capture_gps BOOLEAN NOT NULL DEFAULT TRUE,
@@ -78,6 +79,9 @@ CREATE TABLE IF NOT EXISTS loans (
 
 CREATE UNIQUE INDEX IF NOT EXISTS one_active_loan_per_book
   ON loans(book_id) WHERE status IN ('pending', 'active');
+
+ALTER TABLE loans ADD COLUMN IF NOT EXISTS requested_by_user_id UUID REFERENCES users(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS idx_loans_requested_by ON loans(requested_by_user_id, status);
 
 ALTER TABLE books ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS idx_books_owner_visible ON books(owner_id, deleted_at);

@@ -191,4 +191,42 @@ async function remove(req, res, next) {
   }
 }
 
-module.exports = { list, create, toggleFavorite, remove };
+async function detail(req, res, next) {
+  try {
+    const params = z.object({ id: z.string().uuid() }).parse(req.params);
+    const contactResult = await pool.query(
+      `SELECT c.*, COUNT(b.id) FILTER (WHERE b.status <> 'available') AS active_loans
+       FROM contacts c
+       LEFT JOIN books b ON b.current_contact_id = c.id
+       WHERE c.id = $1 AND c.owner_id = $2 AND c.deleted_at IS NULL
+       GROUP BY c.id`,
+      [params.id, req.user.id]
+    );
+    const contact = contactResult.rows[0];
+    if (!contact) {
+      return next(new AppError('Contact not found', 404, 'NOT_FOUND'));
+    }
+
+    let books = [];
+    if (contact.linked_user_id) {
+      const booksResult = await pool.query(
+        `SELECT b.id, b.title, b.author, b.genre, b.isbn, b.cover_color,
+                b.status, b.created_at
+         FROM books b
+         WHERE b.owner_id = $1 AND b.status = 'available'
+           AND b.ownership = 'mine' AND b.deleted_at IS NULL
+         ORDER BY b.created_at DESC`,
+        [contact.linked_user_id]
+      );
+      books = booksResult.rows;
+    }
+    res.json({ contact, books });
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return next(new AppError('Invalid contact id', 400, 'VALIDATION_ERROR', error.flatten()));
+    }
+    return next(error);
+  }
+}
+
+module.exports = { list, create, toggleFavorite, remove, detail };

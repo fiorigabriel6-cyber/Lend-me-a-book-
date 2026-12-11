@@ -387,7 +387,10 @@ function renderAll() {
   $('#footer-message-dot').classList.toggle('hidden', unreadMessages === 0);
   const activeLoans = state.loans.filter(loan => loan.status === 'active').length;
   const incomingLoans = state.loans.filter(loan =>
-    loan.status === 'pending' && loan.lender_id !== state.user.id
+    loan.status === 'pending' &&
+    (loan.requested_by_user_id
+      ? loan.lender_id === state.user.id
+      : loan.lender_id !== state.user.id)
   ).length;
   const hasActiveLoans = activeLoans > 0 || incomingLoans > 0;
   $('#borrowed-status-dot').classList.toggle('hidden', !hasActiveLoans);
@@ -406,7 +409,10 @@ function renderAll() {
 
 function renderIncomingLoans() {
   const incoming = state.loans.filter(loan =>
-    loan.status === 'pending' && loan.lender_id !== state.user.id
+    loan.status === 'pending' &&
+    (loan.requested_by_user_id
+      ? loan.lender_id === state.user.id
+      : loan.lender_id !== state.user.id)
   );
   $('#incoming-loans-summary').classList.toggle('hidden', incoming.length === 0);
   $('#incoming-loan-dot').classList.toggle('hidden', incoming.length === 0);
@@ -414,7 +420,9 @@ function renderIncomingLoans() {
     <article class="incoming-loan-item">
       <div>
         <strong>${escapeHtml(loan.book_title)}</strong>
-        <span>${escapeHtml(loan.lender_name)} quiere prestártelo</span>
+        <span>${loan.requested_by_user_id
+          ? `${escapeHtml(loan.borrower_name || loan.contact_name)} quiere pedirlo prestado`
+          : `${escapeHtml(loan.lender_name)} quiere prestártelo`}</span>
         <span>Vence: ${formatDate(loan.due_date)}</span>
       </div>
       <div class="card-actions">
@@ -434,7 +442,7 @@ function openProfile() {
         <div><dt>Nombre</dt><dd>${escapeHtml(state.user.name)}</dd></div>
         <div><dt>Email</dt><dd>${escapeHtml(state.user.email)}</dd></div>
         <div><dt>Teléfono</dt><dd>${escapeHtml(state.user.phone || 'No informado')}</dd></div>
-        <div><dt>Versión</dt><dd>1.0.16</dd></div>
+        <div><dt>Versión</dt><dd>1.0.17</dd></div>
       </dl>
       <button id="profile-logout-button" class="secondary">Cerrar sesión</button>
     </div>
@@ -591,7 +599,7 @@ async function deleteBook(id) {
 
 function renderContacts() {
   $('#contacts-grid').innerHTML = state.contacts.length ? state.contacts.map(contact => `
-    <article class="card">
+    <article class="card contact-card-clickable" data-contact-detail="${contact.id}" tabindex="0" role="button">
       <span class="badge">${contact.linked_user_id ? 'Cuenta vinculada' : 'Contacto local'}</span>
       <h3>${escapeHtml(contact.name)}</h3>
       <p>${escapeHtml(contact.phone || contact.email)} · ${contact.favorite ? 'Favorito' : 'Contacto'}</p>
@@ -607,6 +615,8 @@ function renderContacts() {
 function renderLoans() {
   $('#loans-list').innerHTML = state.loans.length ? state.loans.map(loan => {
     const isRecipient = loan.lender_id !== state.user.id;
+    const isRequestOwner = Boolean(loan.requested_by_user_id) && loan.lender_id === state.user.id;
+    const isRequester = Boolean(loan.requested_by_user_id) && loan.requested_by_user_id === state.user.id;
     const statusLabel = loan.status === 'pending'
       ? (isRecipient ? 'Pendiente de aceptar' : 'Préstamo enviado')
       : loan.status === 'active'
@@ -615,8 +625,11 @@ function renderLoans() {
           ? 'Devuelto'
           : loan.status;
     const actions = [];
-    if (loan.status === 'pending' && isRecipient) actions.push(`<button data-accept-loan="${loan.id}">Confirmar recepción</button>`);
-    if (loan.status === 'pending' && !isRecipient) actions.push(`<button class="danger" data-cancel-loan="${loan.id}">Cancelar</button>`);
+    if (loan.status === 'pending' && (isRecipient || isRequestOwner)) {
+      actions.push(`<button data-accept-loan="${loan.id}">${isRequestOwner ? 'Aceptar solicitud' : 'Confirmar recepción'}</button>`);
+      actions.push(`<button class="danger" data-reject-loan="${loan.id}">Rechazar</button>`);
+    }
+    if (loan.status === 'pending' && (!isRecipient || isRequester)) actions.push(`<button class="danger" data-cancel-loan="${loan.id}">Cancelar</button>`);
     if (loan.status === 'active') actions.push(`<button data-return-loan="${loan.id}">Registrar devolución</button>`);
     return `
       <article class="card loan-card">
@@ -1032,6 +1045,58 @@ async function deleteContact(id) {
   } catch (error) {
     showToast(error.message);
   }
+
+  async function openContactDetails(id) {
+    try {
+      const result = await api(`/api/contacts/${id}`);
+      const contact = result.contact;
+      const books = result.books;
+      openModal(contact.name, `
+        <div class="contact-detail">
+          <div class="contact-detail-header">
+            <div class="contact-avatar">${escapeHtml(contact.name.charAt(0).toUpperCase())}</div>
+            <div>
+              <span class="badge">${contact.linked_user_id ? 'Cuenta vinculada' : 'Contacto local'}</span>
+              <p>${escapeHtml(contact.phone || contact.email || 'Sin contacto')}</p>
+            </div>
+          </div>
+          ${contact.linked_user_id ? `
+            <h3>Biblioteca disponible</h3>
+            ${books.length ? `
+              <form id="request-loan-form" class="form-grid">
+                <label>Libro<select name="bookId">${books.map(book => `<option value="${book.id}">${escapeHtml(book.title)} — ${escapeHtml(book.author)}</option>`).join('')}</select></label>
+                <label>Quiero devolverlo el<input name="dueDate" type="date" value="${toLocalDateInput(15)}" required /></label>
+                <button class="primary" type="submit">Solicitar préstamo</button>
+              </form>
+            ` : '<p class="rating-summary">Este contacto no tiene libros disponibles.</p>'}
+          ` : '<p class="rating-summary">El contacto debe tener una cuenta vinculada para solicitar préstamos.</p>'}
+        </div>
+      `);
+      if (contact.linked_user_id && books.length) {
+        $('#request-loan-form').addEventListener('submit', async event => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          try {
+            await api('/api/loans/request', {
+              method: 'POST',
+              body: JSON.stringify({
+                bookId: form.get('bookId'),
+                contactId: id,
+                dueDate: form.get('dueDate')
+              })
+            });
+            closeModal();
+            showToast('Solicitud enviada');
+            await loadAll();
+          } catch (error) {
+            showToast(error.message);
+          }
+        });
+      }
+    } catch (error) {
+      showToast(error.message);
+    }
+  }
 }
 
 function openLoanModal(bookId = '', contactId = '') {
@@ -1261,6 +1326,10 @@ document.addEventListener('click', event => {
   if (favorite) toggleFavorite(favorite.dataset.toggleFavorite);
   const remove = event.target.closest('[data-delete-contact]');
   if (remove) deleteContact(remove.dataset.deleteContact);
+  const contactDetail = event.target.closest('[data-contact-detail]');
+  if (contactDetail && !event.target.closest('button')) {
+    openContactDetails(contactDetail.dataset.contactDetail);
+  }
   const read = event.target.closest('[data-read-notification]');
   if (read) api(`/api/notifications/${read.dataset.readNotification}/read`, { method: 'PATCH' })
     .then(loadAll)

@@ -8,5 +8,6 @@ router.get('/', controller.list);
 router.post('/', controller.create);
 router.patch('/:id/favorite', controller.toggleFavorite);
 router.delete('/:id', controller.remove);
+router.get('/:id', controller.detail);
 
 module.exports = router;
