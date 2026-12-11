@@ -1,6 +1,6 @@
 {
   "name": "lend-me-a-book-api",
-  "version": "1.0.17",
+  "version": "1.0.18",
   "private": true,
   "description": "REST API for the Lend me a book shared library application",
   "type": "commonjs",

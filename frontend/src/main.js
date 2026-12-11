@@ -442,7 +442,7 @@ function openProfile() {
         <div><dt>Nombre</dt><dd>${escapeHtml(state.user.name)}</dd></div>
         <div><dt>Email</dt><dd>${escapeHtml(state.user.email)}</dd></div>
         <div><dt>Teléfono</dt><dd>${escapeHtml(state.user.phone || 'No informado')}</dd></div>
-        <div><dt>Versión</dt><dd>1.0.17</dd></div>
+        <div><dt>Versión</dt><dd>1.0.18</dd></div>
       </dl>
       <button id="profile-logout-button" class="secondary">Cerrar sesión</button>
     </div>
@@ -604,6 +604,7 @@ function renderContacts() {
       <h3>${escapeHtml(contact.name)}</h3>
       <p>${escapeHtml(contact.phone || contact.email)} · ${contact.favorite ? 'Favorito' : 'Contacto'}</p>
       <div class="card-actions">
+        <button data-open-contact="${contact.id}">Ver detalles</button>
         <button data-toggle-favorite="${contact.id}">${contact.favorite ? 'Quitar favorito' : 'Marcar favorito'}</button>
         <button data-loan-contact="${contact.id}" ${!contact.linked_user_id ? 'disabled title="El receptor debe tener cuenta"' : ''}>Prestar</button>
         <button class="danger" data-delete-contact="${contact.id}" ${contact.active_loans > 0 ? 'disabled title="Tiene préstamos activos"' : ''}>Eliminar</button>
@@ -1048,6 +1049,8 @@ async function deleteContact(id) {
 }
 
 async function openContactDetails(id) {
+  const cachedContact = state.contacts.find(item => item.id === id);
+  openModal(cachedContact?.name || 'Detalle del contacto', '<p class="rating-summary">Cargando los datos del contacto y su biblioteca...</p>');
   try {
     const result = await api(`/api/contacts/${id}`);
     const contact = result.contact;
@@ -1105,7 +1108,13 @@ async function openContactDetails(id) {
       });
     }
   } catch (error) {
-    showToast(error.message);
+    $('#modal-body').innerHTML = `
+      <div class="contact-detail">
+        <p>No pudimos cargar los detalles de este contacto.</p>
+        <p class="rating-summary">${escapeHtml(error.message || 'Error de conexión')}</p>
+        <button class="secondary" data-retry-contact="${id}">Reintentar</button>
+      </div>
+    `;
   }
 }
 
@@ -1336,10 +1345,8 @@ document.addEventListener('click', event => {
   if (favorite) toggleFavorite(favorite.dataset.toggleFavorite);
   const remove = event.target.closest('[data-delete-contact]');
   if (remove) deleteContact(remove.dataset.deleteContact);
-  const contactDetail = event.target.closest('[data-contact-detail]');
-  if (contactDetail && !event.target.closest('button')) {
-    openContactDetails(contactDetail.dataset.contactDetail);
-  }
+  const retryContact = event.target.closest('[data-retry-contact]');
+  if (retryContact) openContactDetails(retryContact.dataset.retryContact);
   const read = event.target.closest('[data-read-notification]');
   if (read) api(`/api/notifications/${read.dataset.readNotification}/read`, { method: 'PATCH' })
     .then(loadAll)
@@ -1355,9 +1362,29 @@ document.addEventListener('click', event => {
 });
 
 document.addEventListener('keydown', event => {
-  if ((event.key !== 'Enter' && event.key !== ' ') || event.target.dataset?.bookDetail === undefined) return;
-  event.preventDefault();
-  openBookDetails(event.target.dataset.bookDetail);
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  if (event.target.dataset?.bookDetail !== undefined) {
+    event.preventDefault();
+    openBookDetails(event.target.dataset.bookDetail);
+    return;
+  }
+  if (event.target.dataset?.contactDetail !== undefined) {
+    event.preventDefault();
+    openContactDetails(event.target.dataset.contactDetail);
+  }
+});
+
+$('#contacts-grid').addEventListener('click', event => {
+  const detailsButton = event.target.closest('[data-open-contact]');
+  if (detailsButton) {
+    event.stopPropagation();
+    openContactDetails(detailsButton.dataset.openContact);
+    return;
+  }
+  const contactCard = event.target.closest('[data-contact-detail]');
+  if (contactCard && !event.target.closest('button')) {
+    openContactDetails(contactCard.dataset.contactDetail);
+  }
 });
 
 $('#auth-form').addEventListener('submit', handleAuth);
