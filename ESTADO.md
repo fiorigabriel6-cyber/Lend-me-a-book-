@@ -2,7 +2,7 @@
 
 Última actualización: 2026-12-10
 
-Versión actual: **1.0.15**
+Versión actual: **1.0.16**
 
 ## Resumen
 
@@ -54,6 +54,7 @@ El backend, el esquema PostgreSQL y el frontend responsive están implementados.
 - Título móvil ubicado dentro del menú con panel desplazable.
 - Solicitudes entrantes, rechazo y borrado de notificaciones.
 - Logo “L” con estilo propio.
+- Sesión preservada ante errores transitorios de sincronización.
 - Sincronización automática cada 5 segundos sin recargar la página.
 - Actualización del chat abierto y pausa de polling en segundo plano.
 - Inicial del usuario visible en el perfil móvil.

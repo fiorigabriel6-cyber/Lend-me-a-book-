@@ -38,7 +38,7 @@ async function api(path, options = {}) {
   });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
-    if (response.status === 401) logout();
+    if (response.status === 401 && path === '/api/auth/profile') logout();
     throw new Error(body.error?.message || 'No se pudo completar la solicitud');
   }
 
@@ -332,6 +332,10 @@ async function syncAll() {
     renderAll();
     refreshActiveConversation();
   } catch (error) {
+    if (error.message === 'Invalid or expired authentication token') {
+      logout();
+      return;
+    }
     console.warn('Realtime sync failed', error);
   } finally {
     state.syncInFlight = false;
@@ -430,7 +434,7 @@ function openProfile() {
         <div><dt>Nombre</dt><dd>${escapeHtml(state.user.name)}</dd></div>
         <div><dt>Email</dt><dd>${escapeHtml(state.user.email)}</dd></div>
         <div><dt>Teléfono</dt><dd>${escapeHtml(state.user.phone || 'No informado')}</dd></div>
-        <div><dt>Versión</dt><dd>1.0.15</dd></div>
+        <div><dt>Versión</dt><dd>1.0.16</dd></div>
       </dl>
       <button id="profile-logout-button" class="secondary">Cerrar sesión</button>
     </div>
