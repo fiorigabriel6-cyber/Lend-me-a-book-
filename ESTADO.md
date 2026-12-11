@@ -2,7 +2,7 @@
 
 Última actualización: 2026-12-10
 
-Versión actual: **1.0.7**
+Versión actual: **1.0.8**
 
 ## Resumen
 
@@ -43,6 +43,7 @@ El backend, el esquema PostgreSQL y el frontend responsive están implementados.
 - Mensajes con inicio de chat, historial y eliminación individual.
 - Mapa limitado a los préstamos realizados por el usuario.
 - Botón Nuevo mensaje corregido y accesible desde contactos.
+- Botón Nuevo mensaje ubicado en Mensajes y acción Eliminar chat con estilo propio.
 - Inicial del usuario visible en el perfil móvil.
 - Identificación visible de la versión 1.0.1.
 - Normalización segura de fechas de préstamo para evitar valores inválidos.

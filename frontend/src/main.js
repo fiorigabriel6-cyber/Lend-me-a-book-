@@ -61,7 +61,7 @@ function renderMessages() {
         <p>${new Date(message.created_at).toLocaleString('es-AR')}</p>
         <div class="card-actions">
           <button data-conversation="${message.otherId}">Abrir chat</button>
-          <button class="danger" data-delete-conversation="${message.otherId}">Eliminar chat</button>
+          <button class="delete-chat-button" data-delete-conversation="${message.otherId}">Eliminar chat</button>
         </div>
       </article>
     `;
@@ -92,7 +92,7 @@ async function openConversation(otherId) {
       </form>
     ` : '<p class="rating-summary">El contacto debe estar vinculado para responder.</p>'}
     <div class="conversation-actions">
-      <button class="danger" data-delete-conversation="${otherId}">Eliminar chat</button>
+      <button class="delete-chat-button" data-delete-conversation="${otherId}">Eliminar chat</button>
     </div>
   `);
 
@@ -332,7 +332,7 @@ function openProfile() {
         <div><dt>Nombre</dt><dd>${escapeHtml(state.user.name)}</dd></div>
         <div><dt>Email</dt><dd>${escapeHtml(state.user.email)}</dd></div>
         <div><dt>Teléfono</dt><dd>${escapeHtml(state.user.phone || 'No informado')}</dd></div>
-        <div><dt>Versión</dt><dd>1.0.7</dd></div>
+        <div><dt>Versión</dt><dd>1.0.8</dd></div>
       </dl>
       <button id="profile-logout-button" class="secondary">Cerrar sesión</button>
     </div>
