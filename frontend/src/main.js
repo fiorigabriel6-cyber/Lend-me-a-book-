@@ -359,6 +359,13 @@ function openBookDetails(id) {
     lent: 'Prestado',
     borrowed: 'Recibido en préstamo'
   };
+  const loanStatusLabel = loan?.status === 'pending'
+    ? (loan.lender_id === state.user.id ? 'Préstamo enviado' : 'Pendiente de aceptar')
+    : loan?.status === 'active'
+      ? (loan.lender_id === state.user.id ? 'Prestado' : 'Recibido')
+      : loan?.status === 'returned'
+        ? 'Devuelto'
+        : loan?.status;
   const actions = [];
   if (book.status === 'available') {
     actions.push(`<button class="primary" data-detail-loan="${book.id}">Prestar libro</button>`);
@@ -385,7 +392,7 @@ function openBookDetails(id) {
           <div><dt>Propiedad</dt><dd>${book.ownership === 'mine' ? 'Es mío' : 'Me lo prestaron'}</dd></div>
           ${book.lender_name || contact ? `<div><dt>${book.status === 'lent' ? 'Prestado a' : 'Recibido de'}</dt><dd>${escapeHtml(book.lender_name || contact.name)}</dd></div>` : ''}
           ${book.due_date ? `<div><dt>Fecha límite</dt><dd>${formatDate(book.due_date)}</dd></div>` : ''}
-          ${loan ? `<div><dt>Estado del préstamo</dt><dd>${escapeHtml(loan.status)}</dd></div>` : ''}
+          ${loan ? `<div><dt>Estado del préstamo</dt><dd>${escapeHtml(loanStatusLabel)}</dd></div>` : ''}
           <div><dt>Calificación</dt><dd>${book.user_rating ? `${book.user_rating} / 5` : 'Sin calificar'}</dd></div>
           ${book.average_rating ? `<div><dt>Promedio</dt><dd>${book.average_rating} / 5 (${book.rating_count} calificación${book.rating_count === 1 ? '' : 'es'})</dd></div>` : ''}
         </dl>

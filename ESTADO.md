@@ -39,6 +39,7 @@ El backend, el esquema PostgreSQL y el frontend responsive están implementados.
 - Mensajes privados entre contactos vinculados con indicador de mensajes nuevos.
 - Calificación de libros de 1 a 5 en el detalle.
 - Estados claros de préstamos enviados y pendientes de aceptación.
+- Mensajes y calificaciones validados contra producción.
 - Inicial del usuario visible en el perfil móvil.
 - Identificación visible de la versión 1.0.1.
 - Normalización segura de fechas de préstamo para evitar valores inválidos.
