@@ -95,8 +95,8 @@ async function create(req, res, next) {
       [book.id, req.user.id, contact.id, data.dueDate, data.captureGps]
     );
     const loan = loanResult.rows[0];
-    const notificationTitle = 'New book loan request';
-    const notificationMessage = `Confirm the receipt of "${book.title}" by ${data.dueDate.toISOString().slice(0, 10)}.`;
+    const notificationTitle = 'Nueva solicitud de préstamo';
+    const notificationMessage = `Confirmá la recepción de "${book.title}" hasta el ${data.dueDate.toISOString().slice(0, 10)}.`;
 
     if (contact.linked_user_id) {
       await client.query(
@@ -108,7 +108,7 @@ async function create(req, res, next) {
     await client.query(
       `INSERT INTO notifications (user_id, loan_id, type, title, message)
        VALUES ($1,$2,'loan_pending',$3,$4)`,
-      [req.user.id, loan.id, 'Loan awaiting confirmation', notificationMessage]
+      [req.user.id, loan.id, 'Préstamo enviado y pendiente de aceptación', notificationMessage]
     );
     await client.query('COMMIT');
     res.status(201).json({ loan });
@@ -168,7 +168,7 @@ async function accept(req, res, next) {
     );
     await client.query(
       `INSERT INTO history (user_id, book_id, loan_id, type, book_title, contact_name, note)
-       SELECT l.lender_id, l.book_id, l.id, 'lent', b.title, c.name, 'Loan accepted by recipient'
+       SELECT l.lender_id, l.book_id, l.id, 'lent', b.title, c.name, 'Préstamo aceptado por el receptor'
        FROM loans l
        JOIN books b ON b.id = l.book_id
        JOIN contacts c ON c.id = l.borrower_contact_id
@@ -177,8 +177,8 @@ async function accept(req, res, next) {
     );
     await client.query(
       `INSERT INTO notifications (user_id, loan_id, type, title, message)
-       VALUES ($1,$2,'loan_accepted','Loan accepted',$3)`,
-      [loan.lender_id, loan.id, `"${loan.book_title}" was accepted by the recipient.`]
+       VALUES ($1,$2,'loan_accepted','Préstamo aceptado',$3)`,
+      [loan.lender_id, loan.id, `"${loan.book_title}" fue aceptado por el receptor.`]
     );
     await client.query('COMMIT');
     res.json({ loan: { id: loan.id, status: 'active', privacy } });

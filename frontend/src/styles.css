@@ -67,13 +67,17 @@ input:focus, select:focus { border-color: var(--terracotta); box-shadow: 0 0 0 3
 .profile-card strong, .profile-card span { display: block; overflow: hidden; text-overflow: ellipsis; }
 .profile-card span { color: var(--muted); font-size: 11px; }
 .text-button { border: 0; background: transparent; color: var(--terracotta); font-size: 12px; font-weight: 700; }
-.main-column { width: 100%; min-width: 0; display: flex; flex-direction: column; height: 100vh; }
-.topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; background: rgba(250, 246, 240, 0.96); border-bottom: 1px solid var(--sand); }
+.main-column { width: 100%; min-width: 0; display: flex; flex-direction: column; height: 100dvh; }
+.topbar { position: sticky; top: 0; z-index: 500; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; background: rgba(250, 246, 240, 0.96); backdrop-filter: blur(10px); border-bottom: 1px solid var(--sand); }
 .topbar h2 { margin: 0; font-size: 18px; }
 .topbar p { margin: 2px 0 0; color: var(--muted); font-size: 11px; }
 .topbar-actions { display: flex; align-items: center; gap: 8px; }
 .mobile-brand { display: flex; align-items: center; gap: 8px; }
 .mobile-brand .brand-mark { width: 34px; height: 34px; border-radius: 11px; font-size: 16px; }
+.mobile-menu-button { display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid var(--sand); border-radius: 12px; background: white; color: #2c221e; font-size: 20px; }
+.mobile-menu-panel { position: fixed; top: 66px; left: 12px; right: 12px; z-index: 480; display: grid; gap: 4px; padding: 10px; border: 1px solid var(--sand); border-radius: 18px; background: white; box-shadow: var(--shadow); }
+.mobile-menu-panel button { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border: 0; border-radius: 12px; background: transparent; color: #2c221e; text-align: left; font-weight: 700; }
+.mobile-menu-panel button:hover, .mobile-menu-panel button:focus-visible { background: var(--paper); color: var(--terracotta); outline: none; }
 .topbar > div:nth-child(2) { display: none; }
 .icon-button { border: 1px solid var(--sand); border-radius: 12px; padding: 8px 10px; background: white; color: #2c221e; }
 .icon-button span { display: none; }
@@ -132,12 +136,11 @@ main { flex: 1; overflow: auto; padding: 16px 16px 88px; }
 .loan-card { display: grid; gap: 12px; }
 .loan-card .meta { display: flex; flex-wrap: wrap; gap: 8px; color: var(--muted); font-size: 11px; }
 .empty { padding: 28px; border: 1px dashed #d7cabe; border-radius: 18px; text-align: center; color: var(--muted); }
-.map-view { height: calc(100vh - 145px); }
-.map { height: calc(100% - 70px); min-height: 420px; border: 1px solid var(--sand); border-radius: 22px; overflow: hidden; }
+.map-view { height: calc(100dvh - 64px - 64px - 16px); min-height: 340px; }
+.map { height: calc(100% - 70px); min-height: 0; border: 1px solid var(--sand); border-radius: 22px; overflow: hidden; }
 .timeline { display: grid; gap: 10px; }
 .timeline .card { border-left: 4px solid var(--sage); }
-.bottom-nav { position: fixed; inset: auto 0 0; display: grid; grid-template-columns: repeat(5, 1fr); padding: 8px 4px max(8px, env(safe-area-inset-bottom)); background: white; border-top: 1px solid var(--sand); z-index: 400; }
-.bottom-nav:has([data-view="messages"]) { grid-template-columns: repeat(6, 1fr); }
+.bottom-nav { position: fixed; inset: auto 0 0; display: grid; grid-template-columns: repeat(3, 1fr); padding: 8px 4px max(8px, env(safe-area-inset-bottom)); background: white; border-top: 1px solid var(--sand); z-index: 400; }
 .bottom-nav button { display: flex; flex-direction: column; align-items: center; gap: 3px; border: 0; background: transparent; color: var(--muted); font-size: 10px; font-weight: 700; }
 .bottom-nav button span { font-size: 17px; line-height: 1; }
 .bottom-nav button.active { color: var(--terracotta); }
@@ -196,6 +199,7 @@ main { flex: 1; overflow: auto; padding: 16px 16px 88px; }
   .topbar { padding: 18px 28px; }
   .topbar > div:nth-child(2) { display: block; }
   .mobile-brand { display: none; }
+  .mobile-menu-button, .mobile-menu-panel { display: none; }
   .icon-button span { display: inline; }
   .icon-button .profile-button-initial { display: grid; }
   main { padding: 24px 28px 32px; }
@@ -208,6 +212,7 @@ main { flex: 1; overflow: auto; padding: 16px 16px 88px; }
   .app-version { bottom: 10px; }
   .modal { place-items: center; padding: 24px; }
   .modal-card { width: min(100%, 560px); border-radius: 24px; }
+  .map-view { height: calc(100dvh - 82px); }
   .book-detail { grid-template-columns: 180px 1fr; }
 }
 

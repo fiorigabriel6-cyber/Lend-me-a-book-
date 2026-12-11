@@ -405,7 +405,7 @@ function openProfile() {
         <div><dt>Nombre</dt><dd>${escapeHtml(state.user.name)}</dd></div>
         <div><dt>Email</dt><dd>${escapeHtml(state.user.email)}</dd></div>
         <div><dt>Teléfono</dt><dd>${escapeHtml(state.user.phone || 'No informado')}</dd></div>
-        <div><dt>Versión</dt><dd>1.0.11</dd></div>
+        <div><dt>Versión</dt><dd>1.0.12</dd></div>
       </dl>
       <button id="profile-logout-button" class="secondary">Cerrar sesión</button>
     </div>
@@ -447,17 +447,24 @@ function renderBooks() {
 
   $('#books-grid').innerHTML = books.length ? books.map(book => {
     const contact = state.contacts.find(item => item.id === book.current_contact_id);
-    const badge = book.status === 'available'
-      ? 'Disponible'
-      : book.status === 'lent'
-        ? `Prestado a ${contact?.name || 'un lector'}`
-        : `Recibido de ${book.lender_name || contact?.name || 'un lector'}`;
+    const pendingLoan = state.loans.find(loan =>
+      loan.book_id === book.id && loan.status === 'pending'
+    );
+    const badge = pendingLoan
+      ? `Pendiente de aceptación · ${pendingLoan.borrower_name || pendingLoan.contact_name || 'Contacto'}`
+      : book.status === 'available'
+        ? 'Disponible'
+        : book.status === 'lent'
+          ? `Prestado a ${contact?.name || 'un lector'}`
+          : `Recibido de ${book.lender_name || contact?.name || 'un lector'}`;
     const hasActiveLoan = state.loans.some(loan =>
       loan.book_id === book.id && ['pending', 'active'].includes(loan.status)
     );
-    const actions = book.status === 'available'
-      ? `<button data-loan-book="${book.id}">Prestar</button>`
-      : `<button data-return-loan="${book.id}">Registrar devolución</button>`;
+    const actions = pendingLoan
+      ? `<button class="danger" data-cancel-loan="${pendingLoan.id}">Cancelar envío</button>`
+      : book.status === 'available'
+        ? `<button data-loan-book="${book.id}">Prestar</button>`
+        : `<button data-return-loan="${book.id}">Registrar devolución</button>`;
     return `
       <article class="card book-card book-card-clickable" data-book-detail="${book.id}" tabindex="0" role="button" aria-label="Ver detalles de ${escapeHtml(book.title)}">
         <div class="book-cover" style="background:${escapeHtml(book.cover_color || '#C85A32')}">${escapeHtml(book.title)}</div>
@@ -492,9 +499,15 @@ function openBookDetails(id) {
       : loan?.status === 'returned'
         ? 'Devuelto'
         : loan?.status;
+  const detailStatusLabel = loan?.status === 'pending'
+    ? 'Pendiente de aceptación'
+    : statusLabels[book.status] || book.status;
   const actions = [];
-  if (book.status === 'available') {
+  if (book.status === 'available' && !loan) {
     actions.push(`<button class="primary" data-detail-loan="${book.id}">Prestar libro</button>`);
+  }
+  if (loan?.status === 'pending') {
+    actions.push(`<button class="danger" data-detail-cancel="${loan.id}">Cancelar envío</button>`);
   }
   if (loan?.status === 'active') {
     actions.push(`<button class="secondary" data-detail-return="${loan.id}">Registrar devolución</button>`);
@@ -509,14 +522,14 @@ function openBookDetails(id) {
         ${escapeHtml(book.title)}
       </div>
       <div class="book-detail-info">
-        <span class="badge ${book.status}">${escapeHtml(statusLabels[book.status] || book.status)}</span>
+        <span class="badge ${book.status}">${escapeHtml(detailStatusLabel)}</span>
         <h3>${escapeHtml(book.title)}</h3>
         <p class="book-detail-author">${escapeHtml(book.author)}</p>
         <dl>
           <div><dt>ISBN</dt><dd>${escapeHtml(book.isbn || 'No informado')}</dd></div>
           <div><dt>Género</dt><dd>${escapeHtml(book.genre || 'No informado')}</dd></div>
           <div><dt>Propiedad</dt><dd>${book.ownership === 'mine' ? 'Es mío' : 'Me lo prestaron'}</dd></div>
-          ${book.lender_name || contact ? `<div><dt>${book.status === 'lent' ? 'Prestado a' : 'Recibido de'}</dt><dd>${escapeHtml(book.lender_name || contact.name)}</dd></div>` : ''}
+          ${book.lender_name || contact ? `<div><dt>${loan?.status === 'pending' ? 'Enviado a' : book.status === 'lent' ? 'Prestado a' : 'Recibido de'}</dt><dd>${escapeHtml(loan?.status === 'pending' ? loan.borrower_name || loan.contact_name : book.lender_name || contact.name)}</dd></div>` : ''}
           ${book.due_date ? `<div><dt>Fecha límite</dt><dd>${formatDate(book.due_date)}</dd></div>` : ''}
           ${loan ? `<div><dt>Estado del préstamo</dt><dd>${escapeHtml(loanStatusLabel)}</dd></div>` : ''}
           <div><dt>Calificación</dt><dd>${book.user_rating ? `${book.user_rating} / 5` : 'Sin calificar'}</dd></div>
@@ -1099,12 +1112,27 @@ function switchView(view) {
   };
   $('#page-title').textContent = metadata[view][0];
   $('#page-subtitle').textContent = metadata[view][1];
+  closeMobileMenu();
   updateMobileAction(view);
   if (view === 'map') {
     window.setTimeout(() => {
       initMap();
       loadMapLocations().catch(error => showToast(error.message));
     }, 50);
+  }
+
+  function toggleMobileMenu() {
+    const panel = $('#mobile-menu-panel');
+    const button = $('#mobile-menu-button');
+    const isHidden = panel.classList.toggle('hidden');
+    button.setAttribute('aria-expanded', String(!isHidden));
+    button.setAttribute('aria-label', isHidden ? 'Abrir menú' : 'Cerrar menú');
+  }
+
+  function closeMobileMenu() {
+    $('#mobile-menu-panel').classList.add('hidden');
+    $('#mobile-menu-button').setAttribute('aria-expanded', 'false');
+    $('#mobile-menu-button').setAttribute('aria-label', 'Abrir menú');
   }
 
   function updateMobileAction(view) {
@@ -1136,6 +1164,8 @@ document.addEventListener('click', event => {
   if (action === 'open-book-modal') openBookModal();
   if (action === 'open-contact-modal') openContactModal();
   if (action === 'open-loan-modal') openLoanModal();
+  if (action === 'open-profile') openProfile();
+  if (action === 'open-notifications') showNotifications();
   if (action === 'new-message') openNewMessage();
   if (action === 'invite-friend') inviteFriend();
   if (action === 'locate-user') locateUser();
@@ -1161,6 +1191,11 @@ document.addEventListener('click', event => {
   if (detailDelete) {
     closeModal();
     deleteBook(detailDelete.dataset.detailDelete);
+  }
+  const detailCancel = event.target.closest('[data-detail-cancel]');
+  if (detailCancel) {
+    closeModal();
+    performLoanAction(detailCancel.dataset.detailCancel, 'cancel');
   }
   const bookDetail = event.target.closest('[data-book-detail]');
   if (bookDetail && !event.target.closest('button')) {
@@ -1206,6 +1241,12 @@ $('#modal').addEventListener('click', event => {
 });
 $('#notifications-button').addEventListener('click', showNotifications);
 $('#profile-button').addEventListener('click', openProfile);
+$('#mobile-menu-button').addEventListener('click', toggleMobileMenu);
+document.addEventListener('click', event => {
+  if (!event.target.closest('#mobile-menu-panel') && !event.target.closest('#mobile-menu-button')) {
+    closeMobileMenu();
+  }
+});
 $('#book-search').addEventListener('input', renderBooks);
 $$('[data-book-filter]').forEach(button => button.addEventListener('click', () => {
   state.filter = button.dataset.bookFilter;

@@ -16,10 +16,10 @@ async function generateReminders() {
      inserted AS (
        INSERT INTO notifications (user_id, loan_id, type, title, message)
        SELECT lender_id, id, 'loan_due',
-              CASE WHEN due_date < CURRENT_DATE THEN 'Loan overdue' ELSE 'Loan due soon' END,
+              CASE WHEN due_date < CURRENT_DATE THEN 'Préstamo vencido' ELSE 'Préstamo por vencer' END,
               CASE WHEN due_date < CURRENT_DATE
-                THEN 'The loan for "' || title || '" is overdue.'
-                ELSE 'The loan for "' || title || '" is due on ' || due_date || '.'
+                THEN 'El préstamo de "' || title || '" está vencido.'
+                ELSE 'El préstamo de "' || title || '" vence el ' || due_date || '.'
               END
        FROM due_loans
        WHERE NOT EXISTS (
