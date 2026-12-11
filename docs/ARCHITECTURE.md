@@ -42,7 +42,7 @@ Cada usuario puede calificar de 1 a 5 cada libro visible en su biblioteca. El si
 
 El mapa muestra únicamente préstamos activos creados por el usuario autenticado. Los libros recibidos no aparecen como ubicaciones propias.
 
-Una invitación genera un token aleatorio válido por siete días. Al registrarse o iniciar sesión con ese token, el backend crea contactos mutuos dentro de una transacción y marca la invitación como aceptada. El enlace no puede reutilizarse.
+Una invitación genera un token aleatorio válido por 72 horas. Al registrarse o iniciar sesión con ese token, el backend crea contactos mutuos dentro de una transacción y marca la invitación como aceptada. El enlace no puede reutilizarse.
 
 El frontend consulta `/api/sync` cada cinco segundos mientras la aplicación está visible. Las acciones modifican el estado inmediatamente mediante una sincronización posterior. Cuando la pestaña pasa a segundo plano, el polling se pausa y se reanuda al volver.
 

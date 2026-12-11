@@ -10,6 +10,8 @@ API REST para la biblioteca compartida inspirada en el mockup interactivo inclui
 - Eliminación segura de libros con conservación del historial.
 - Mensajes privados entre contactos vinculados.
 - Invitaciones por enlace con vinculación automática bidireccional.
+- Invitaciones válidas por 72 horas.
+- Ubicación opcional al confirmar préstamos.
 - Sincronización automática de mensajes, préstamos y devoluciones.
 - Inicio de chats, historial y eliminación individual de conversaciones.
 - Calificación de libros de 1 a 5.

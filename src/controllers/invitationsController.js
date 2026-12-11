@@ -21,7 +21,7 @@ async function create(req, res, next) {
     const token = crypto.randomBytes(32).toString('base64url');
     const result = await client.query(
       `INSERT INTO invitations (inviter_id, token, status, expires_at)
-       VALUES ($1,$2,'pending',NOW() + INTERVAL '7 days')
+       VALUES ($1,$2,'pending',NOW() + INTERVAL '72 hours')
        RETURNING id, token, status, expires_at`,
       [req.user.id, token]
     );

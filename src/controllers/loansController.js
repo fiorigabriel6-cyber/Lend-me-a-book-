@@ -13,7 +13,7 @@ const createSchema = z.object({
       return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
     }, 'Invalid due date')
     .transform(value => new Date(`${value}T00:00:00.000Z`)),
-  captureGps: z.boolean().default(true)
+  captureGps: z.boolean().default(false)
 }).superRefine((data, ctx) => {
   if (data.dueDate <= new Date()) {
     ctx.addIssue({ code: 'custom', path: ['dueDate'], message: 'Due date must be in the future' });
@@ -146,12 +146,11 @@ async function accept(req, res, next) {
     if (!loan.linked_user_id || loan.linked_user_id !== req.user.id) {
       throw new AppError('Only the linked recipient can accept this loan', 403, 'FORBIDDEN');
     }
-    if (loan.capture_gps && (data.latitude === undefined || data.longitude === undefined)) {
-      throw new AppError('GPS coordinates are required to accept this loan', 400, 'GPS_REQUIRED');
-    }
+    const hasCoordinates =
+      data.latitude !== undefined && data.longitude !== undefined;
 
     let privacy = null;
-    if (loan.capture_gps) {
+    if (loan.capture_gps && hasCoordinates) {
       privacy = applyPrivacyJitter(data.latitude, data.longitude);
     }
     await client.query(

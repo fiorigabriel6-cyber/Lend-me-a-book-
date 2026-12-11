@@ -405,7 +405,7 @@ function openProfile() {
         <div><dt>Nombre</dt><dd>${escapeHtml(state.user.name)}</dd></div>
         <div><dt>Email</dt><dd>${escapeHtml(state.user.email)}</dd></div>
         <div><dt>Teléfono</dt><dd>${escapeHtml(state.user.phone || 'No informado')}</dd></div>
-        <div><dt>Versión</dt><dd>1.0.10</dd></div>
+        <div><dt>Versión</dt><dd>1.0.11</dd></div>
       </dl>
       <button id="profile-logout-button" class="secondary">Cerrar sesión</button>
     </div>
@@ -1003,7 +1003,7 @@ function openLoanModal(bookId = '', contactId = '') {
       <label>Libro<select name="bookId">${availableBooks.map(book => `<option value="${book.id}" ${book.id === bookId ? 'selected' : ''}>${escapeHtml(book.title)}</option>`).join('')}</select></label>
       <label>Receptor<select name="contactId">${linkedContacts.map(contact => `<option value="${contact.id}" ${contact.id === contactId ? 'selected' : ''}>${escapeHtml(contact.name)}</option>`).join('')}</select></label>
       <label>Fecha límite<input name="dueDate" type="date" value="${defaultDate}" required /></label>
-      <label class="checkbox-row"><input name="captureGps" type="checkbox" checked /> Compartir zona aproximada de 300 m</label>
+      <label class="checkbox-row"><input name="captureGps" type="checkbox" /> Compartir zona aproximada de 300 m (opcional)</label>
       <button class="primary" type="submit">Crear solicitud</button>
     </form>
   `);
@@ -1037,7 +1037,7 @@ async function acceptLoan(id) {
       const position = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 10000 }));
       coordinates = { latitude: position.coords.latitude, longitude: position.coords.longitude };
     } catch {
-      return showToast('Necesitamos tu ubicación para confirmar este préstamo');
+      showToast('Continuando sin ubicación compartida');
     }
   }
   try {
@@ -1099,11 +1099,27 @@ function switchView(view) {
   };
   $('#page-title').textContent = metadata[view][0];
   $('#page-subtitle').textContent = metadata[view][1];
+  updateMobileAction(view);
   if (view === 'map') {
     window.setTimeout(() => {
       initMap();
       loadMapLocations().catch(error => showToast(error.message));
     }, 50);
+  }
+
+  function updateMobileAction(view) {
+    const button = $('.mobile-add-button');
+    const actions = {
+      library: { action: 'open-book-modal', label: 'Agregar Libro', icon: '＋' },
+      loans: { action: 'open-loan-modal', label: 'Nuevo préstamo', icon: '＋' },
+      map: { action: 'locate-user', label: 'Mi ubicación', icon: '⌖' },
+      contacts: { action: 'open-contact-modal', label: 'Agregar / importar usuario', icon: '＋' },
+      messages: { action: 'new-message', label: 'Nuevo mensaje', icon: '＋' }
+    };
+    const selected = actions[view] || actions.library;
+    button.dataset.action = selected.action;
+    button.setAttribute('aria-label', selected.label);
+    button.innerHTML = `<span aria-hidden="true">${selected.icon}</span><span>${selected.label}</span>`;
   }
 }
 
@@ -1122,6 +1138,7 @@ document.addEventListener('click', event => {
   if (action === 'open-loan-modal') openLoanModal();
   if (action === 'new-message') openNewMessage();
   if (action === 'invite-friend') inviteFriend();
+  if (action === 'locate-user') locateUser();
   const conversation = event.target.closest('[data-conversation]');
   if (conversation && event.target.closest('button')) openConversation(conversation.dataset.conversation);
   const deleteConversationButton = event.target.closest('[data-delete-conversation]');
@@ -1196,12 +1213,16 @@ $$('[data-book-filter]').forEach(button => button.addEventListener('click', () =
   renderBooks();
 }));
 $('#locate-button').addEventListener('click', () => {
+  locateUser();
+});
+
+function locateUser() {
   if (!navigator.geolocation) return showToast('Tu navegador no soporta geolocalización');
   navigator.geolocation.getCurrentPosition(
     position => showUserLocation(position.coords.latitude, position.coords.longitude),
     () => showToast('No pudimos acceder a tu ubicación')
   );
-});
+}
 
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') {
@@ -1213,6 +1234,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 setAuthMode('login');
+updateMobileAction('library');
 const invitationToken = new URLSearchParams(window.location.search).get('invite');
 if (invitationToken) {
   sessionStorage.setItem(invitationKey, invitationToken);
