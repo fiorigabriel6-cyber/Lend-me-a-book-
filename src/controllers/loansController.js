@@ -200,9 +200,11 @@ async function cancel(req, res, next) {
     const params = z.object({ id: z.string().uuid() }).parse(req.params);
     await client.query('BEGIN');
     const loanResult = await client.query(
-      `SELECT l.*, b.owner_id
+      `SELECT l.*, b.owner_id, b.title AS book_title,
+              c.name AS contact_name, c.linked_user_id
        FROM loans l
        JOIN books b ON b.id = l.book_id
+       JOIN contacts c ON c.id = l.borrower_contact_id
        WHERE l.id = $1 AND l.status = 'pending'
        FOR UPDATE`,
       [params.id]
@@ -211,13 +213,36 @@ async function cancel(req, res, next) {
     if (!loan) {
       throw new AppError('Pending loan not found', 404, 'NOT_FOUND');
     }
-    if (loan.owner_id !== req.user.id) {
-      throw new AppError('Only the lender can cancel a pending loan', 403, 'FORBIDDEN');
+    const isLender = loan.owner_id === req.user.id;
+    const isRecipient = loan.linked_user_id === req.user.id;
+    if (!isLender && !isRecipient) {
+      throw new AppError('You cannot cancel this pending loan', 403, 'FORBIDDEN');
     }
+    const notificationType = isRecipient ? 'rejected' : 'cancelled';
     await client.query(
       `UPDATE loans SET status = 'cancelled', updated_at = NOW() WHERE id = $1`,
       [loan.id]
     );
+    await client.query(
+      `INSERT INTO notifications (user_id, loan_id, type, title, message)
+       VALUES ($1,$2,$3,$4,$5)`,
+      [
+        loan.owner_id,
+        loan.id,
+        notificationType,
+        isRecipient ? 'Préstamo rechazado' : 'Préstamo cancelado',
+        isRecipient
+          ? `${loan.contact_name} rechazó el préstamo de "${loan.book_title}".`
+          : `Cancelaste el préstamo de "${loan.book_title}".`
+      ]
+    );
+    if (isRecipient) {
+      await client.query(
+        `INSERT INTO notifications (user_id, loan_id, type, title, message)
+         VALUES ($1,$2,'rejected','Préstamo rechazado',$3)`,
+        [req.user.id, loan.id, `Rechazaste el préstamo de "${loan.book_title}".`]
+      );
+    }
     await client.query('COMMIT');
     res.json({ loan: { id: loan.id, status: 'cancelled' } });
   } catch (error) {

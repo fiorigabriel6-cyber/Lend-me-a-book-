@@ -62,7 +62,7 @@ async function sync(req, res, next) {
       ),
       pool.query(
         `SELECT * FROM notifications
-         WHERE user_id = $1
+         WHERE user_id = $1 AND deleted_at IS NULL
          ORDER BY created_at DESC LIMIT 100`,
         [req.user.id]
       ),

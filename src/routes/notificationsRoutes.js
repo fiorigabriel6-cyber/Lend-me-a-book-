@@ -6,5 +6,7 @@ const { authMiddleware } = require('../middleware/authMiddleware');
 router.use(authMiddleware);
 router.get('/', controller.list);
 router.patch('/:id/read', controller.markRead);
+router.delete('/', controller.removeAll);
+router.delete('/:id', controller.remove);
 
 module.exports = router;

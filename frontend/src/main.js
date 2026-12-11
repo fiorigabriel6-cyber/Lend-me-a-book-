@@ -382,18 +382,43 @@ function renderAll() {
   $('#desktop-message-dot').classList.toggle('hidden', unreadMessages === 0);
   $('#footer-message-dot').classList.toggle('hidden', unreadMessages === 0);
   const activeLoans = state.loans.filter(loan => loan.status === 'active').length;
-  const hasActiveLoans = activeLoans > 0;
+  const incomingLoans = state.loans.filter(loan =>
+    loan.status === 'pending' && loan.lender_id !== state.user.id
+  ).length;
+  const hasActiveLoans = activeLoans > 0 || incomingLoans > 0;
   $('#borrowed-status-dot').classList.toggle('hidden', !hasActiveLoans);
   $('#footer-loan-status-dot').classList.toggle('hidden', !hasActiveLoans);
   $('#borrowed-status-dot').title = hasActiveLoans ? `${activeLoans} préstamo(s) activo(s)` : '';
   $('#footer-loan-status-dot').title = hasActiveLoans ? `${activeLoans} préstamo(s) activo(s)` : '';
   renderBooks();
+  renderIncomingLoans();
   renderBorrowedSummary();
   renderContacts();
   renderLoans();
   renderHistory();
   renderMessages();
   if (state.map) renderMap();
+}
+
+function renderIncomingLoans() {
+  const incoming = state.loans.filter(loan =>
+    loan.status === 'pending' && loan.lender_id !== state.user.id
+  );
+  $('#incoming-loans-summary').classList.toggle('hidden', incoming.length === 0);
+  $('#incoming-loan-dot').classList.toggle('hidden', incoming.length === 0);
+  $('#incoming-loans-list').innerHTML = incoming.map(loan => `
+    <article class="incoming-loan-item">
+      <div>
+        <strong>${escapeHtml(loan.book_title)}</strong>
+        <span>${escapeHtml(loan.lender_name)} quiere prestártelo</span>
+        <span>Vence: ${formatDate(loan.due_date)}</span>
+      </div>
+      <div class="card-actions">
+        <button data-accept-loan="${loan.id}">Aceptar</button>
+        <button class="danger" data-reject-loan="${loan.id}">Rechazar</button>
+      </div>
+    </article>
+  `).join('');
 }
 
 function openProfile() {
@@ -405,7 +430,7 @@ function openProfile() {
         <div><dt>Nombre</dt><dd>${escapeHtml(state.user.name)}</dd></div>
         <div><dt>Email</dt><dd>${escapeHtml(state.user.email)}</dd></div>
         <div><dt>Teléfono</dt><dd>${escapeHtml(state.user.phone || 'No informado')}</dd></div>
-        <div><dt>Versión</dt><dd>1.0.14</dd></div>
+        <div><dt>Versión</dt><dd>1.0.15</dd></div>
       </dl>
       <button id="profile-logout-button" class="secondary">Cerrar sesión</button>
     </div>
@@ -1062,10 +1087,10 @@ async function acceptLoan(id) {
   }
 }
 
-async function performLoanAction(id, action) {
+async function performLoanAction(id, action, successMessage) {
   try {
     await api(`/api/loans/${id}/${action}`, { method: 'POST' });
-    showToast(action === 'cancel' ? 'Solicitud cancelada' : 'Devolución registrada');
+    showToast(successMessage || (action === 'cancel' ? 'Solicitud cancelada' : 'Devolución registrada'));
     await loadAll();
   } catch (error) {
     showToast(error.message);
@@ -1089,14 +1114,25 @@ async function toggleFavorite(id) {
 
 async function showNotifications() {
   openModal('Notificaciones', state.notifications.length ? `
+    <div class="notification-actions">
+      <button id="clear-notifications" class="delete-chat-button">Borrar todas</button>
+    </div>
     <div class="stack-list">${state.notifications.map(item => `
       <article class="card">
         <h4>${escapeHtml(item.title)}</h4>
         <p>${escapeHtml(item.message)}</p>
-        ${item.read_at ? '' : `<button class="secondary" data-read-notification="${item.id}">Marcar como leída</button>`}
+        <div class="card-actions">
+          ${item.read_at ? '' : `<button class="secondary" data-read-notification="${item.id}">Marcar como leída</button>`}
+          <button class="delete-chat-button" data-delete-notification="${item.id}">Borrar</button>
+        </div>
       </article>
     `).join('')}</div>
   ` : '<div class="empty">No hay notificaciones.</div>');
+  $('#clear-notifications')?.addEventListener('click', async () => {
+    await api('/api/notifications', { method: 'DELETE' });
+    closeModal();
+    await loadAll();
+  });
 }
 
 function switchView(view) {
@@ -1207,6 +1243,8 @@ document.addEventListener('click', event => {
   if (accept) acceptLoan(accept.dataset.acceptLoan);
   const cancel = event.target.closest('[data-cancel-loan]');
   if (cancel) performLoanAction(cancel.dataset.cancelLoan, 'cancel');
+  const reject = event.target.closest('[data-reject-loan]');
+  if (reject) performLoanAction(reject.dataset.rejectLoan, 'cancel', 'Préstamo rechazado');
   const returned = event.target.closest('[data-return-loan]');
   if (returned) {
     const loan = state.loans.find(item =>
@@ -1224,6 +1262,13 @@ document.addEventListener('click', event => {
     .then(loadAll)
     .then(closeModal)
     .catch(error => showToast(error.message));
+  const deleteNotification = event.target.closest('[data-delete-notification]');
+  if (deleteNotification) {
+    api(`/api/notifications/${deleteNotification.dataset.deleteNotification}`, { method: 'DELETE' })
+      .then(showNotifications)
+      .then(loadAll)
+      .catch(error => showToast(error.message));
+  }
 });
 
 document.addEventListener('keydown', event => {

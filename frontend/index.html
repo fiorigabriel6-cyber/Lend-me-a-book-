@@ -115,6 +115,15 @@
 
         <main>
           <section id="view-library" class="view active">
+            <section id="incoming-loans-summary" class="incoming-loans-summary hidden" aria-labelledby="incoming-loans-title">
+              <div class="borrowed-summary-heading">
+                <div>
+                  <p class="eyebrow">Solicitud recibida</p>
+                  <h3 id="incoming-loans-title">Préstamos pendientes <i id="incoming-loan-dot" class="loan-status-dot inline-dot hidden"></i></h3>
+                </div>
+              </div>
+              <div id="incoming-loans-list" class="borrowed-summary-list"></div>
+            </section>
             <section id="borrowed-summary" class="borrowed-summary hidden" aria-labelledby="borrowed-summary-title">
               <div class="borrowed-summary-heading">
                 <div>
@@ -213,7 +222,7 @@
           <button id="modal-close" class="icon-button" aria-label="Cerrar">×</button>
         </div>
 
-        <footer class="app-version" aria-label="Versión de la aplicación">v1.0.14</footer>
+        <footer class="app-version" aria-label="Versión de la aplicación">v1.0.15</footer>
         <div id="modal-body"></div>
       </div>
     </div>

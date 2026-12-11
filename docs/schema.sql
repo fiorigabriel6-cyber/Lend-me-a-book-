@@ -90,6 +90,7 @@ CREATE TABLE IF NOT EXISTS notifications (
   title VARCHAR(160) NOT NULL,
   message TEXT NOT NULL,
   read_at TIMESTAMPTZ,
+  deleted_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -143,6 +144,8 @@ CREATE INDEX IF NOT EXISTS idx_books_owner_status ON books(owner_id, status);
 CREATE INDEX IF NOT EXISTS idx_contacts_owner_favorite ON contacts(owner_id, favorite);
 CREATE INDEX IF NOT EXISTS idx_loans_lender_status ON loans(lender_id, status);
 CREATE INDEX IF NOT EXISTS idx_notifications_user_unread ON notifications(user_id, read_at);
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS idx_notifications_user_visible ON notifications(user_id, deleted_at, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_history_user_occurred ON history(user_id, occurred_at DESC);
 CREATE INDEX IF NOT EXISTS idx_messages_receiver_unread ON messages(receiver_id, read_at, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_messages_participants ON messages(sender_id, receiver_id, created_at DESC);

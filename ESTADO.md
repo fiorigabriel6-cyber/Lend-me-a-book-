@@ -2,7 +2,7 @@
 
 Última actualización: 2026-12-10
 
-Versión actual: **1.0.14**
+Versión actual: **1.0.15**
 
 ## Resumen
 
@@ -52,6 +52,8 @@ El backend, el esquema PostgreSQL y el frontend responsive están implementados.
 - Estado pendiente visible en Biblioteca con destinatario.
 - Menú hamburguesa móvil funcional y nombre único en escritorio.
 - Título móvil ubicado dentro del menú con panel desplazable.
+- Solicitudes entrantes, rechazo y borrado de notificaciones.
+- Logo “L” con estilo propio.
 - Sincronización automática cada 5 segundos sin recargar la página.
 - Actualización del chat abierto y pausa de polling en segundo plano.
 - Inicial del usuario visible en el perfil móvil.
