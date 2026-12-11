@@ -405,7 +405,7 @@ function openProfile() {
         <div><dt>Nombre</dt><dd>${escapeHtml(state.user.name)}</dd></div>
         <div><dt>Email</dt><dd>${escapeHtml(state.user.email)}</dd></div>
         <div><dt>Teléfono</dt><dd>${escapeHtml(state.user.phone || 'No informado')}</dd></div>
-        <div><dt>Versión</dt><dd>1.0.12</dd></div>
+        <div><dt>Versión</dt><dd>1.0.13</dd></div>
       </dl>
       <button id="profile-logout-button" class="secondary">Cerrar sesión</button>
     </div>
@@ -1121,20 +1121,6 @@ function switchView(view) {
     }, 50);
   }
 
-  function toggleMobileMenu() {
-    const panel = $('#mobile-menu-panel');
-    const button = $('#mobile-menu-button');
-    const isHidden = panel.classList.toggle('hidden');
-    button.setAttribute('aria-expanded', String(!isHidden));
-    button.setAttribute('aria-label', isHidden ? 'Abrir menú' : 'Cerrar menú');
-  }
-
-  function closeMobileMenu() {
-    $('#mobile-menu-panel').classList.add('hidden');
-    $('#mobile-menu-button').setAttribute('aria-expanded', 'false');
-    $('#mobile-menu-button').setAttribute('aria-label', 'Abrir menú');
-  }
-
   function updateMobileAction(view) {
     const button = $('.mobile-add-button');
     const actions = {
@@ -1149,6 +1135,20 @@ function switchView(view) {
     button.setAttribute('aria-label', selected.label);
     button.innerHTML = `<span aria-hidden="true">${selected.icon}</span><span>${selected.label}</span>`;
   }
+}
+
+function toggleMobileMenu() {
+  const panel = $('#mobile-menu-panel');
+  const button = $('#mobile-menu-button');
+  const isHidden = panel.classList.toggle('hidden');
+  button.setAttribute('aria-expanded', String(!isHidden));
+  button.setAttribute('aria-label', isHidden ? 'Abrir menú' : 'Cerrar menú');
+}
+
+function closeMobileMenu() {
+  $('#mobile-menu-panel').classList.add('hidden');
+  $('#mobile-menu-button').setAttribute('aria-expanded', 'false');
+  $('#mobile-menu-button').setAttribute('aria-label', 'Abrir menú');
 }
 
 document.addEventListener('click', event => {

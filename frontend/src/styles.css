@@ -74,11 +74,11 @@ input:focus, select:focus { border-color: var(--terracotta); box-shadow: 0 0 0 3
 .topbar-actions { display: flex; align-items: center; gap: 8px; }
 .mobile-brand { display: flex; align-items: center; gap: 8px; }
 .mobile-brand .brand-mark { width: 34px; height: 34px; border-radius: 11px; font-size: 16px; }
+.topbar-title { display: none; }
 .mobile-menu-button { display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid var(--sand); border-radius: 12px; background: white; color: #2c221e; font-size: 20px; }
 .mobile-menu-panel { position: fixed; top: 66px; left: 12px; right: 12px; z-index: 480; display: grid; gap: 4px; padding: 10px; border: 1px solid var(--sand); border-radius: 18px; background: white; box-shadow: var(--shadow); }
 .mobile-menu-panel button { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border: 0; border-radius: 12px; background: transparent; color: #2c221e; text-align: left; font-weight: 700; }
 .mobile-menu-panel button:hover, .mobile-menu-panel button:focus-visible { background: var(--paper); color: var(--terracotta); outline: none; }
-.topbar > div:nth-child(2) { display: none; }
 .icon-button { border: 1px solid var(--sand); border-radius: 12px; padding: 8px 10px; background: white; color: #2c221e; }
 .icon-button span { display: none; }
 .icon-button .profile-button-initial { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #2c221e; color: white; font: 700 11px "Lora", serif; }
@@ -197,7 +197,7 @@ main { flex: 1; overflow: auto; padding: 16px 16px 88px; }
   .sidebar { display: flex; }
   .main-column { width: calc(100% - 280px); }
   .topbar { padding: 18px 28px; }
-  .topbar > div:nth-child(2) { display: block; }
+  .topbar-title { display: block; }
   .mobile-brand { display: none; }
   .mobile-menu-button, .mobile-menu-panel { display: none; }
   .icon-button span { display: inline; }

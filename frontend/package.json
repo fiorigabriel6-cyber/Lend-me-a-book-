@@ -1,6 +1,6 @@
 {
   "name": "lend-me-a-book-web",
-  "version": "1.0.12",
+  "version": "1.0.13",
   "private": true,
   "type": "module",
   "scripts": {
