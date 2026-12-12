@@ -23,7 +23,7 @@ jobs:
             echo "Falta la URL de la API de pruebas."
             exit 1
           fi
-          if [ "$VITE_API_URL" = "https://lend-me-a-book-api.onrender.com" ]; then
+          if [[ "$VITE_API_URL" == *"lend-me-a-book-api.onrender.com"* ]]; then
             echo "Bloqueado: no se permite compilar contra producción."
             exit 1
           fi
