@@ -1155,7 +1155,7 @@ function openLoanModal(bookId = '', contactId = '') {
   });
 }
 
-async async function acceptLoan(id) {
+async function acceptLoan(id) {
   let coordinates = {};
   const loan = state.loans.find(item => item.id === id);
   if (loan?.capture_gps) {
