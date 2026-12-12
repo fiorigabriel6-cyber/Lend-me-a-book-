@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       api_url:
-        description: "URL HTTPS de la API de pruebas (no producción)"
+        description: "URL HTTPS del backend que usará la APK (producción o pruebas)"
         required: true
         type: string
 
@@ -17,19 +17,15 @@ jobs:
     env:
       VITE_API_URL: ${{ inputs.api_url }}
     steps:
-      - name: Validate test API URL
+      - name: Validate API URL
         run: |
           if [ -z "$VITE_API_URL" ]; then
-            echo "Falta la URL de la API de pruebas."
-            exit 1
-          fi
-          if [[ "$VITE_API_URL" == *"lend-me-a-book-api.onrender.com"* ]]; then
-            echo "Bloqueado: no se permite compilar contra producción."
+            echo "Falta la URL de la API."
             exit 1
           fi
           case "$VITE_API_URL" in
             https://*) ;;
-            *) echo "La API de pruebas debe usar HTTPS."; exit 1 ;;
+            *) echo "La API debe usar HTTPS."; exit 1 ;;
           esac
 
       - name: Checkout
