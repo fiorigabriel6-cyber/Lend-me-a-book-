@@ -54,7 +54,7 @@ jobs:
         working-directory: frontend
         run: npm install
 
-      - name: Build web app for test API
+      - name: Build web app for selected backend
         working-directory: frontend
         run: npm run build
 
