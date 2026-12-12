@@ -2,6 +2,11 @@ name: Android debug APK
 
 on:
   workflow_dispatch:
+    inputs:
+      api_url:
+        description: "URL HTTPS de la API de pruebas (no producción)"
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -9,7 +14,24 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      VITE_API_URL: ${{ inputs.api_url }}
     steps:
+      - name: Validate test API URL
+        run: |
+          if [ -z "$VITE_API_URL" ]; then
+            echo "Falta la URL de la API de pruebas."
+            exit 1
+          fi
+          if [ "$VITE_API_URL" = "https://lend-me-a-book-api.onrender.com" ]; then
+            echo "Bloqueado: no se permite compilar contra producción."
+            exit 1
+          fi
+          case "$VITE_API_URL" in
+            https://*) ;;
+            *) echo "La API de pruebas debe usar HTTPS."; exit 1 ;;
+          esac
+
       - name: Checkout
         uses: actions/checkout@v4
 
@@ -36,7 +58,7 @@ jobs:
         working-directory: frontend
         run: npm install
 
-      - name: Build web app
+      - name: Build web app for test API
         working-directory: frontend
         run: npm run build
 
