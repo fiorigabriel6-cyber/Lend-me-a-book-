@@ -1245,20 +1245,23 @@ function switchView(view) {
     }, 50);
   }
 
-  function updateMobileAction(view) {
-    const button = $('.mobile-add-button');
-    const actions = {
-      library: { action: 'open-book-modal', label: 'Agregar Libro', icon: '＋' },
-      loans: { action: 'open-loan-modal', label: 'Nuevo préstamo', icon: '＋' },
-      map: { action: 'locate-user', label: 'Mi ubicación', icon: '⌖' },
-      contacts: { action: 'open-contact-modal', label: 'Agregar / importar usuario', icon: '＋' },
-      messages: { action: 'new-message', label: 'Nuevo mensaje', icon: '＋' }
-    };
-    const selected = actions[view] || actions.library;
-    button.dataset.action = selected.action;
-    button.setAttribute('aria-label', selected.label);
-    button.innerHTML = `<span aria-hidden="true">${selected.icon}</span><span>${selected.label}</span>`;
-  }
+
+}
+
+
+function updateMobileAction(view) {
+  const button = $('.mobile-add-button');
+  const actions = {
+    library: { action: 'open-book-modal', label: 'Agregar Libro', icon: '＋' },
+    loans: { action: 'open-loan-modal', label: 'Nuevo préstamo', icon: '＋' },
+    map: { action: 'locate-user', label: 'Mi ubicación', icon: '⌖' },
+    contacts: { action: 'open-contact-modal', label: 'Agregar / importar usuario', icon: '＋' },
+    messages: { action: 'new-message', label: 'Nuevo mensaje', icon: '＋' }
+  };
+  const selected = actions[view] || actions.library;
+  button.dataset.action = selected.action;
+  button.setAttribute('aria-label', selected.label);
+  button.innerHTML = `<span aria-hidden="true">${selected.icon}</span><span>${selected.label}</span>`;
 }
 
 function toggleMobileMenu() {
